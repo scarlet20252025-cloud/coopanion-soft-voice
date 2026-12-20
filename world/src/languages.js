@@ -17,8 +17,8 @@ export const SPEECH_LANGUAGES = Object.freeze([
 export const SPEECH_LANGUAGE_VALUES = SPEECH_LANGUAGES.map(item => item.value);
 export const DEFAULT_SPEECH_LANGUAGE = 'Chinese';
 
-// The draft shown by the "试听一句" button, written in each language so the
-// audition also checks pronunciation and voice similarity of that language.
+// The draft shown by the "试听一句" button, written in the main language so the
+// audition also checks pronunciation and voice similarity of the chosen voice.
 export const TEST_PHRASES = Object.freeze({
   Chinese: '我在这里陪你呀，慢慢来，不着急。',
   English: 'I am here with you. Take your time, there is no rush.',
@@ -32,18 +32,42 @@ export const TEST_PHRASES = Object.freeze({
   Portuguese: 'Estou aqui com você. Vá com calma, sem pressa.',
 });
 
+function normalized(value) {
+  return SPEECH_LANGUAGE_VALUES.includes(value) ? value : DEFAULT_SPEECH_LANGUAGE;
+}
+
+/** Language of the pet_say text and the bubble (what the model writes). */
+export function mainLanguageOf(cfg) {
+  return normalized(cfg?.mainLanguage);
+}
+
+/** Language the fixed voice speaks in. */
 export function speechLanguageOf(cfg) {
-  return SPEECH_LANGUAGE_VALUES.includes(cfg?.speechLanguage) ? cfg.speechLanguage : DEFAULT_SPEECH_LANGUAGE;
+  return normalized(cfg?.speechLanguage);
 }
 
 export function speechLanguageLabel(value) {
-  const item = SPEECH_LANGUAGES.find(entry => entry.value === speechLanguageOf({ speechLanguage: value }));
+  const item = SPEECH_LANGUAGES.find(entry => entry.value === normalized(value));
   return item ? item.label : DEFAULT_SPEECH_LANGUAGE;
 }
 
-// Label for the model-facing env prompt: make the writing language explicit.
-export function speechLanguageInstruction(value) {
-  const native = speechLanguageOf({ speechLanguage: value });
-  if (native === 'Chinese') return '中文（用中文写 pet_say 的台词）';
-  return `${native} / ${speechLanguageLabel(native)}（pet_say 的台词必须用这种语言书写，语音会按这种语言朗读；不要用中文写台词）`;
+/** Speech gets a translated copy only when the voice language differs from the main language. */
+export function languageNeedsTranslation(cfg) {
+  return mainLanguageOf(cfg) !== speechLanguageOf(cfg);
+}
+
+// Label for the model-facing env prompt. The bubble keeps the main language;
+// the voice reads the translated text when the two languages differ.
+export function speechLanguageInstruction(cfg, { translationReady = false } = {}) {
+  const main = mainLanguageOf(cfg);
+  const speech = speechLanguageOf(cfg);
+  const mainLabel = speechLanguageLabel(main);
+  const speechLabel = speechLanguageLabel(speech);
+  if (main === speech) {
+    return `主语言与语音语言都是 ${mainLabel}：pet_say 的台词直接用 ${mainLabel} 写，语音照读。`;
+  }
+  const how = translationReady
+    ? `语音会先把台词翻译成 ${speechLabel} 再念，气泡仍显示你写的主语言台词——不要为了语音语言改写 pet_say 的台词。`
+    : `翻译接口还没配置好：目前仍按原文用 ${mainLabel} 的声音念，不会翻译。`;
+  return `主语言：${mainLabel}（pet_say 的台词与气泡用 ${mainLabel} 写）。语音语言：${speechLabel}（${how}）`;
 }

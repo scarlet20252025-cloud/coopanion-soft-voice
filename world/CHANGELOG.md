@@ -4,9 +4,10 @@
 
 ## 未发布 · 多语言语音（同一音色说多种语言）
 
-- 新增配置项 `speechLanguage`（世界 → 轻核语音 → 配置 → 语音语言）：同一固定音色可选说 中文 / English / 日本語 / 한국어 / Deutsch / Français / Español / Italiano / Русский / Português，默认 `Chinese`，旧行为不变；换语言不换音色、种子与采样参数。
-- `runtime.speak()` 每条请求带上 `language`；配置页 WebUI 新增「语音语言」下拉并回显当前值；「试听一句」改为说所选语言对应的试听句。
-- 环境提示词新增 `{{softVoice.language}}`：非中文时要求模型直接用该语言写 `pet_say` 的台词（气泡与语音一致），不要用中文写台词再让引擎按外语读。
+- 新增配置项 `mainLanguage`（主语言：Coo 写 pet_say 台词与气泡用，默认 Chinese）与 `speechLanguage`（语音语言：念出来用，默认 Chinese）；可选 中文 / English / 日本語 / 한국어 / Deutsch / Français / Español / Italiano / Русский / Português。两者相同则照旧直读；不同时气泡保留主语言原文、语音念译文；换语言不换音色、种子与采样参数。
+- 新增翻译模型配置 `translateEndpoint` / `translateModel` / `translateApiKeySecret`（OpenAI 兼容 `/chat/completions`，密钥变量名经 `ctx.secret` 读部署 .env）；未配置或失败时回退用主语言原文的声音朗读，不会拿外语嗓音硬读原文。
+- 配置页 WebUI 新增「主语言」「语音语言」下拉与三项翻译设置并回显；「试听一句」与真实说话走同一条翻译/朗读计划；译文按「语言 + 原文」缓存（≤200 条）。
+- `runtime.speak()` 每条请求带上 `language`；环境提示词 `{{softVoice.language}}` 说明主语言、语音语言以及翻译是否就绪，要求模型按主语言写台词，不要为了语音语言改写台词。
 - 需配合引擎侧 `language` 支持（同仓库 `src/coopanion_soft_voice` 同步更新）。
 
 ## 0.4.11

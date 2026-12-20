@@ -7,7 +7,8 @@ import { BubbleSpeechSync } from './bubble-sync.js';
 import { installBubbleBridge } from './bubble-bridge.js';
 import { ToolCallTailer } from './tailer.js';
 import { SoftVoiceRuntime } from './runtime.js';
-import { TEST_PHRASES, speechLanguageOf, speechLanguageInstruction } from './languages.js';
+import { TEST_PHRASES, speechLanguageOf, mainLanguageOf, speechLanguageLabel, speechLanguageInstruction } from './languages.js';
+import { translateText } from './translate.js';
 import { VoiceReports } from './reports.js';
 import { VoiceUpdates } from './updates.js';
 import { VoiceDeployment } from './deployment.js';
@@ -46,6 +47,47 @@ export class SoftVoiceWorld {
     this.bubbleSync = new BubbleSpeechSync(() => this.bubbleSyncStatus().active);
     this.removeBubbleBridge = null;
     this.nextUpdateCheck=Date.now()+30000;this.updatePolling=null;
+    this.translationConfig = null;
+    this.translationCache = new Map();
+  }
+
+  /** Resolve the optional OpenAI-compatible translation endpoint and its deployment secret. */
+  async resolveTranslation() {
+    const cfg = this.opts.cfg || {};
+    const endpoint = String(cfg.translateEndpoint || '').trim();
+    const model = String(cfg.translateModel || '').trim();
+    const secretName = String(cfg.translateApiKeySecret || '').trim();
+    this.translationConfig = null;
+    if (!endpoint || !model) return null;
+    let apiKey = '';
+    if (secretName) {
+      try { const value = await this.opts.secret?.(secretName); apiKey = typeof value === 'string' ? value.trim() : ''; } catch { apiKey = ''; }
+      if (!apiKey) { this.host?.log?.warn?.(`翻译模型密钥 ${secretName} 不在部署 .env 里，暂不翻译`); return null; }
+    }
+    this.translationConfig = { endpoint, model, apiKey };
+    return this.translationConfig;
+  }
+
+  /** What the voice should speak for a pet_say text. The bubble keeps the main language. */
+  async speechPlan(text) {
+    const main = mainLanguageOf(this.opts.cfg);
+    const speech = speechLanguageOf(this.opts.cfg);
+    if (main === speech) return { text, language: speech, translated: false };
+    const cacheKey = `${speech}\u0000${text}`;
+    let translated = this.translationCache.get(cacheKey);
+    if (!translated) {
+      if (!this.translationConfig) await this.resolveTranslation();
+      if (this.translationConfig) {
+        translated = await translateText(text, speechLanguageLabel(speech), { ...this.translationConfig, log: this.host?.log, fetchImpl: this.opts.translateFetch || undefined });
+        if (translated) {
+          if (this.translationCache.size >= 200) this.translationCache.delete(this.translationCache.keys().next().value);
+          this.translationCache.set(cacheKey, translated);
+        }
+      }
+    }
+    if (translated) return { text: translated, language: speech, translated: true };
+    // No translation available: keep the words intelligible in the main-language voice.
+    return { text, language: main, translated: false };
   }
 
   envPromptVars() {
@@ -62,7 +104,7 @@ export class SoftVoiceWorld {
     else if (phase === 'sleeping') state = '语音省内存待机中，下一次 pet_say 会自动加载模型并朗读，首句需要额外等待。';
     else if (this.accepting) state = '语音已启用且已就绪，你已经可以开口说话；pet_say 的可朗读文字会自动合成并播放。';
     return { 'softVoice.state': state, 'softVoice.recentReplies': replyProgress(this.recentReplies),
-      'softVoice.language': speechLanguageInstruction(this.opts.cfg.speechLanguage) };
+      'softVoice.language': speechLanguageInstruction(this.opts.cfg, { translationReady: !!this.translationConfig }) };
   }
   tools() { return []; }
 
@@ -79,7 +121,7 @@ export class SoftVoiceWorld {
         role: 'envPrompt',
         vars: [{ name: 'softVoice.state', description: '当前语音能力、静音或异常状态' },
           { name: 'softVoice.recentReplies', description: '近期已成功输出的回复与实际回执，防止交接后重答' },
-          { name: 'softVoice.language', description: '当前语音语言，以及 pet_say 台词应使用的书写语言' }],
+          { name: 'softVoice.language', description: '主语言、语音语言，以及是否需要翻译、翻译接口是否就绪' }],
       }],
       lamps: [{ label: 'TTS', state: lampState, hint: st.detail ?? st.phase }],
       panels: [{ id: 'controls', title: '语音控制', description: '试听、静音、音量、释放内存和恢复。' }, { id: 'status', title: '运行状态', description: '引擎、音色、延迟和异常诊断。' },
@@ -132,7 +174,12 @@ export class SoftVoiceWorld {
           if (method === 'test') {
             if (this.switchingDevice || !this.accepting || this.blocked || this.speaking || this.queue.length) throw new Error('请等语音就绪且当前播放结束后再试听');
             this.speaking = true;
-            try { await this.sleepPromise; await this.runtime.speak(TEST_PHRASES[speechLanguageOf(this.opts.cfg)] || TEST_PHRASES.Chinese, { receivedAt: Date.now() }); }
+            try {
+              await this.sleepPromise;
+              const draft = TEST_PHRASES[mainLanguageOf(this.opts.cfg)] || TEST_PHRASES.Chinese;
+              const plan = await this.speechPlan(draft);
+              await this.runtime.speak(plan.text, { receivedAt: Date.now(), language: plan.language });
+            }
             finally { this.lastActivity = Date.now(); this.speaking = false; this.draining = this.drain(); }
             return this.status();
           }
@@ -169,6 +216,7 @@ export class SoftVoiceWorld {
       }
       catch (err) { host.log.warn(`无法读取语音开关，保持停用: ${err.message}`); }
     }
+    await this.resolveTranslation();
     this.cursorFile = join(this.runtime.root, 'cache', 'toolcall-cursor.json');
     let saved = null;
     if (existsSync(this.cursorFile)) {
@@ -263,6 +311,7 @@ export class SoftVoiceWorld {
     this.opts.persist?.(patch);
     this.writeSettings({ ...this.settings, speechEnabled: this.speechEnabled, config: configValues(next) });
     Object.assign(this.opts.cfg, patch);
+    if ('translateEndpoint' in patch || 'translateModel' in patch || 'translateApiKeySecret' in patch) void this.resolveTranslation().then(() => undefined);
     if (patch.syncBubbles === false) this.bubbleSync.cancelAll();
     if ((patch.lowPowerMode === false || (next.idleUnloadSec === 0 && next.lowMemoryMiB === 0)) && this.speechEnabled && (this.sleepPromise || this.runtime?.status().phase === 'sleeping')) {
       void Promise.resolve(this.sleepPromise).then(() => { if (this.active && this.speechEnabled && (!this.opts.cfg.lowPowerMode || (!this.opts.cfg.idleUnloadSec && !this.opts.cfg.lowMemoryMiB))) return this.initialize(false); }).catch(err => this.host?.log.warn(`恢复常驻失败: ${err.message}`));
@@ -470,7 +519,9 @@ export class SoftVoiceWorld {
           if(!this.active||!this.speechEnabled||this.blocked||!this.runtime){this.bubbleSync.finish(item.key,'cancelled');break;}
           if(this.opts.cfg.volume===0){this.bubbleSync.finish(item.key,'skipped');continue;}
           this.host?.log.info(`轻核语音 · Qwen3-TTS 超轻量高速语音引擎: ${item.text}`);
-          await this.runtime.speak(item.text, { receivedAt: item.receivedAt });
+          const plan = await this.speechPlan(item.text);
+          if (plan.translated) this.host?.log.info(`轻核语音 · Qwen3-TTS 超轻量高速语音引擎 译文（${plan.language}）: ${plan.text}`);
+          await this.runtime.speak(plan.text, { receivedAt: item.receivedAt, language: plan.language });
           this.bubbleSync.finish(item.key);
         } catch (err) {
           this.bubbleSync.finish(item.key,'failed');
