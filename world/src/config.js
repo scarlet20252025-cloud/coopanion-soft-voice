@@ -1,7 +1,9 @@
+import { SPEECH_LANGUAGE_VALUES, DEFAULT_SPEECH_LANGUAGE } from './languages.js';
+
 export const ID = 'soft-voice';
 const K = `worlds.${ID}`;
 
-export const DEFAULTS = Object.freeze({ enabled: false, volume: 65, pollMs: 180, maxQueue: 3, maxAgeSec: 45, autoRecover: true, lowPowerMode: false, idleUnloadSec: 300, keepWorker: true, lowMemoryMiB: 1536, syncBubbles: true, playbackMode: 'auto', deviceName: '', autoCheckUpdates:true, autoDiagnostics:true, autoSubmitIssues:false,cacheRepeated:true });
+export const DEFAULTS = Object.freeze({ enabled: false, volume: 65, pollMs: 180, maxQueue: 3, maxAgeSec: 45, autoRecover: true, lowPowerMode: false, idleUnloadSec: 300, keepWorker: true, lowMemoryMiB: 1536, syncBubbles: true, playbackMode: 'auto', speechLanguage: DEFAULT_SPEECH_LANGUAGE, deviceName: '', autoCheckUpdates:true, autoDiagnostics:true, autoSubmitIssues:false,cacheRepeated:true });
 export const CONFIG_GROUP = {
   id: `world:${ID}`, owner: `world:${ID}`,
   schema: { type: 'object', title: '轻核语音 · Qwen3-TTS 超轻量高速语音引擎', properties: {
@@ -11,6 +13,7 @@ export const CONFIG_GROUP = {
     [`${K}.autoCheckUpdates`]: { type:'boolean',title:'自动检查更新（启动后检查，每 24 小时一次）',default:true,'x-hot':true },
     [`${K}.deviceName`]: { type: 'string', title: 'Vulkan 推理设备（空值为自动核显）', default: '', maxLength: 256 },
     [`${K}.playbackMode`]: { type: 'string', title: '播放策略（自动 / 优先连续 / 优先开口）', enum: ['auto','buffered','stream'], default: 'auto', 'x-hot': true },
+    [`${K}.speechLanguage`]: { type: 'string', title: '语音语言（同一声线说哪种语言；换语言后 pet_say 的台词也要用该语言写）', enum: SPEECH_LANGUAGE_VALUES, default: DEFAULT_SPEECH_LANGUAGE, 'x-hot': true },
     [`${K}.syncBubbles`]: { type: 'boolean', title: '气泡同步（默认随语音启用，可单独关闭）', default: true, 'x-hot': true },
     [`${K}.lowPowerMode`]: { type: 'boolean', title: '低功耗模式（空闲或内存紧张时自动休眠）', 'x-hot': true },
     [`${K}.keepWorker`]: { type: 'boolean', title: '休眠时保留工作进程（关闭则完全退出）', 'x-hot': true },

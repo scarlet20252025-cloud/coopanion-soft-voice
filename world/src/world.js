@@ -7,6 +7,7 @@ import { BubbleSpeechSync } from './bubble-sync.js';
 import { installBubbleBridge } from './bubble-bridge.js';
 import { ToolCallTailer } from './tailer.js';
 import { SoftVoiceRuntime } from './runtime.js';
+import { TEST_PHRASES, speechLanguageOf, speechLanguageInstruction } from './languages.js';
 import { VoiceReports } from './reports.js';
 import { VoiceUpdates } from './updates.js';
 import { VoiceDeployment } from './deployment.js';
@@ -60,7 +61,8 @@ export class SoftVoiceWorld {
     else if (phase === 'waiting_user') state = '语音运行环境尚未配置完整，目前只显示文字。';
     else if (phase === 'sleeping') state = '语音省内存待机中，下一次 pet_say 会自动加载模型并朗读，首句需要额外等待。';
     else if (this.accepting) state = '语音已启用且已就绪，你已经可以开口说话；pet_say 的可朗读文字会自动合成并播放。';
-    return { 'softVoice.state': state, 'softVoice.recentReplies': replyProgress(this.recentReplies) };
+    return { 'softVoice.state': state, 'softVoice.recentReplies': replyProgress(this.recentReplies),
+      'softVoice.language': speechLanguageInstruction(this.opts.cfg.speechLanguage) };
   }
   tools() { return []; }
 
@@ -76,7 +78,8 @@ export class SoftVoiceWorld {
         path: fileURLToPath(new URL('./ENV_PROMPT.md', import.meta.url)),
         role: 'envPrompt',
         vars: [{ name: 'softVoice.state', description: '当前语音能力、静音或异常状态' },
-          { name: 'softVoice.recentReplies', description: '近期已成功输出的回复与实际回执，防止交接后重答' }],
+          { name: 'softVoice.recentReplies', description: '近期已成功输出的回复与实际回执，防止交接后重答' },
+          { name: 'softVoice.language', description: '当前语音语言，以及 pet_say 台词应使用的书写语言' }],
       }],
       lamps: [{ label: 'TTS', state: lampState, hint: st.detail ?? st.phase }],
       panels: [{ id: 'controls', title: '语音控制', description: '试听、静音、音量、释放内存和恢复。' }, { id: 'status', title: '运行状态', description: '引擎、音色、延迟和异常诊断。' },
@@ -129,7 +132,7 @@ export class SoftVoiceWorld {
           if (method === 'test') {
             if (this.switchingDevice || !this.accepting || this.blocked || this.speaking || this.queue.length) throw new Error('请等语音就绪且当前播放结束后再试听');
             this.speaking = true;
-            try { await this.sleepPromise; await this.runtime.speak('我在这里陪你呀，慢慢来，不着急。', { receivedAt: Date.now() }); }
+            try { await this.sleepPromise; await this.runtime.speak(TEST_PHRASES[speechLanguageOf(this.opts.cfg)] || TEST_PHRASES.Chinese, { receivedAt: Date.now() }); }
             finally { this.lastActivity = Date.now(); this.speaking = false; this.draining = this.drain(); }
             return this.status();
           }

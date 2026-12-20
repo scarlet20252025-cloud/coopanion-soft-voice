@@ -110,6 +110,9 @@ def worker(runtime,mode='gpu',voice_pack=None,device_name=None):
             if supplied and Path(supplied).resolve()!=reference():raise ValueError('Reference voice is locked')
             stage('synthesizing','正在生成固定参考声线')
             if model is None:model=load(runtime,mode,voice_pack,register_exit=False,device_name=device_name)
+            if msg.get('language') not in (None, ''):
+                from .languages import normalize_language
+                model.language = normalize_language(msg.get('language'))
             if mode == 'igpu':
                 enabled = msg.get('cacheRepeated', True)
                 if type(enabled) is not bool: raise ValueError('Invalid repeated speech cache setting')

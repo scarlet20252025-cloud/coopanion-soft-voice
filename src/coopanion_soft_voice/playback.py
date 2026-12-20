@@ -61,6 +61,8 @@ def speak(model,text,key,volume,speed,request_id,stage,root,playback_mode='auto'
                           audioSource='repeat-cache' if hits==len(pieces) else 'mixed' if hits else 'model')
         identity=getattr(model,'voice_conditioning',None)
         if isinstance(identity,dict):result['voiceConditioning']=identity
+        language=getattr(model,'language','Chinese')
+        if isinstance(language,str):result['speechLanguage']=language
         if isinstance(device,str):result.update(deviceName=device,deviceType=getattr(model,'device_type',None))
         parameters=getattr(model,'runtime_parameters',None)
         if isinstance(parameters,dict):result['nativeSettings']=parameters
