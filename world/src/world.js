@@ -90,6 +90,26 @@ export class SoftVoiceWorld {
     return { text, language: main, translated: false };
   }
 
+  /**
+   * The env prompt is a snapshot inside the session system prefix; Coopanion
+   * rebuilds it only on handoff, world changes or an explicit reload. After a
+   * language setting changes, ask the local WebUI API (same machine, loopback)
+   * so the model's instructions follow on the very next reply instead of one
+   * turn late. Best effort: when the web API is absent the prompt catches up
+   * at the next prefix rebuild.
+   */
+  async requestPrefixReload() {
+    if (!this.opts.botDir) return;
+    try {
+      const raw = JSON.parse(readFileSync(join(this.opts.botDir, 'config.json'), 'utf8'));
+      const port = raw?.web?.port;
+      if (!port) return;
+      await fetch(`http://127.0.0.1:${port}/api/session/reload-prefix`, { method: 'POST', signal: AbortSignal.timeout(5000) });
+    } catch (err) {
+      this.host?.log?.warn?.(`请求重载系统前缀失败（下次前缀重建时生效）: ${err}`);
+    }
+  }
+
   envPromptVars() {
     // Catch the final receipt before a handoff rebuilds the system prefix.
     // Polling keeps the existing audio cursor: it never replays skipped history.
@@ -312,6 +332,7 @@ export class SoftVoiceWorld {
     this.writeSettings({ ...this.settings, speechEnabled: this.speechEnabled, config: configValues(next) });
     Object.assign(this.opts.cfg, patch);
     if ('translateEndpoint' in patch || 'translateModel' in patch || 'translateApiKeySecret' in patch) void this.resolveTranslation().then(() => undefined);
+    if ('mainLanguage' in patch || 'speechLanguage' in patch || 'translateEndpoint' in patch || 'translateModel' in patch || 'translateApiKeySecret' in patch) void this.requestPrefixReload();
     if (patch.syncBubbles === false) this.bubbleSync.cancelAll();
     if ((patch.lowPowerMode === false || (next.idleUnloadSec === 0 && next.lowMemoryMiB === 0)) && this.speechEnabled && (this.sleepPromise || this.runtime?.status().phase === 'sleeping')) {
       void Promise.resolve(this.sleepPromise).then(() => { if (this.active && this.speechEnabled && (!this.opts.cfg.lowPowerMode || (!this.opts.cfg.idleUnloadSec && !this.opts.cfg.lowMemoryMiB))) return this.initialize(false); }).catch(err => this.host?.log.warn(`恢复常驻失败: ${err.message}`));
