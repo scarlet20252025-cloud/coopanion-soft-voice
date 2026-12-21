@@ -113,7 +113,9 @@ def split_words_text(text, max_chars=60, target_chars=None):
 
 
 def model_speech_pieces(model, text):
-    language = getattr(model, 'language', 'Chinese') or 'Chinese'
+    language = getattr(model, 'language', 'Chinese')
+    if not isinstance(language, str) or not language:
+        language = 'Chinese'
     if language in CJK_LANGUAGES:
         return split_speech_text(text, getattr(model, 'speech_piece_limit', 60),
                                  getattr(model, 'speech_piece_target', None))

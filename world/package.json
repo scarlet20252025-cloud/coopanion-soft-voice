@@ -1,6 +1,6 @@
 {
   "name": "cortico-world-soft-voice",
-  "version": "0.4.11",
+  "version": "0.4.12",
   "type": "module",
   "description": "轻核语音 · Qwen3-TTS 超轻量高速语音引擎 · Asryto & StevenZero：离线合成、核显/独显可选、流式播放、气泡同步与低功耗休眠；修复 Coopanion 0.2.28 气泡同步适配桥；气泡文字与语音各支持 10 种语言（主语言/语音语言独立，按需翻译念稿）。RTX 4050 实测专用显存约 1 GiB；语音合成无需 API key，可选翻译模型需自备，模型需另行部署。",
   "license": "MIT",

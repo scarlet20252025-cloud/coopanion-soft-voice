@@ -2,8 +2,9 @@
 
 作者 **Asryto**。扩展市场按版本显示这里的说明。
 
-## 未发布 · 多语言语音（同一音色说多种语言）
+## 0.4.12 · 多语言语音（同一音色说多种语言）
 
+- 修复 Coopanion 0.2.28 自带桌宠 0.2.0 的气泡同步适配桥：除 0.1.4 外也支持 0.2.0 的页面钩子；已带钩子的页面仍直接复用，不重复打补丁。
 - 新增配置项 `mainLanguage`（主语言：Coo 写 pet_say 台词与气泡用，默认 Chinese）与 `speechLanguage`（语音语言：念出来用，默认 Chinese）；可选 中文 / English / 日本語 / 한국어 / Deutsch / Français / Español / Italiano / Русский / Português。两者相同则照旧直读；不同时气泡保留主语言原文、语音念译文；换语言不换音色、种子与采样参数。
 - 新增翻译模型配置 `translateEndpoint` / `translateModel` / `translateApiKeySecret`（OpenAI 兼容 `/chat/completions`，密钥变量名经 `ctx.secret` 读部署 .env）；未配置或失败时回退用主语言原文的声音朗读，不会拿外语嗓音硬读原文。
 - 配置页 WebUI 新增「主语言」「语音语言」下拉与三项翻译设置并回显；「试听一句」与真实说话走同一条翻译/朗读计划；译文按「语言 + 原文」缓存（≤200 条）。
