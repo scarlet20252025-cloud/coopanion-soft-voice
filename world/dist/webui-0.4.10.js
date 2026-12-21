@@ -6,7 +6,7 @@ names.buffering='等待连续播放';
 const ms = n => `${fmt(n)} ms`;
 function fieldFeedback(){const e=node('p',null,'field-feedback');e.setAttribute('role','status');e.setAttribute('aria-live','polite');return e;}
 function savedMessage(values={}){
-  const labels={volume:'音量',playbackMode:'播放策略',lowPowerMode:'低功耗模式',syncBubbles:'气泡同步',autoCheckUpdates:'自动检查更新',autoDiagnostics:'自动保存诊断',autoSubmitIssues:'自动提交 Issue',cacheRepeated:'重复语句缓存'};
+  const labels={volume:'音量',playbackMode:'播放策略',speechLanguage:'语音语言',mainLanguage:'主语言',translateEndpoint:'翻译模型地址',translateApiKeySecret:'翻译模型密钥变量名',translateModel:'翻译模型名称',lowPowerMode:'低功耗模式',syncBubbles:'气泡同步',autoCheckUpdates:'自动检查更新',autoDiagnostics:'自动保存诊断',autoSubmitIssues:'自动提交 Issue',cacheRepeated:'重复语句缓存'};
   const modes={auto:'自动',buffered:'优先连续',stream:'优先开口'};
   const pairs=Object.entries(values);
   return pairs.length===1?'已保存：'+(labels[pairs[0][0]]||'设置')+' · '+(typeof pairs[0][1]==='boolean'?(pairs[0][1]?'已开启':'已关闭'):pairs[0][0]==='volume'?pairs[0][1]+'%':modes[pairs[0][1]]||pairs[0][1]):'配置已保存并生效';
@@ -272,11 +272,20 @@ const config={mount(ctx){
   for(const[key,title,desc,min,max]of [['lowPowerMode','低功耗模式','开启后按下方条件自动休眠，下一句话自动唤醒；关闭后模型常驻。加载内存保护始终有效。'],['keepWorker','休眠时保留工作进程','保留进程和播放器，释放模型；关闭则深度休眠并完全退出进程。低占用模式仍占数百 MiB，不保证唤醒更快。'],['lowMemoryMiB','内存保护阈值（MiB）','0 关闭。空闲内存低于此值且没有播放/排队时提前休眠；建议 1536。加载要求以“内存与启动要求”卡片为准。',0,4096],['idleUnloadSec','自动休眠（秒）','0 关闭空闲计时；建议 300。空闲到时休眠，不打断播放，下一句话自动唤醒。',0,3600],['maxQueue','队列容量','达到上限时丢弃最旧的待说句，保留最近内容。',1,12],['maxAgeSec','待说有效期（秒）','开始合成前检查；超过时限不再补读。',5,180],['pollMs','消息检查间隔（毫秒）','默认 180。调低只影响取消息速度，不能加快模型计算。',80,2000],['autoRecover','内存恢复后自动重试','只在内存不足导致的加载失败后生效；达到自动恢复门槛后，每分钟最多一次。']]){
     const row=node('label',null,'row'),text=node('span',title),input=node('input');text.append(node('small',desc));input.type=min==null?'checkbox':'number';if(min!=null){input.min=min;input.max=max;input.step=1;}input.setAttribute('aria-label',title);row.append(text,input);form.append(row);inputs[key]=input;
   }
+  const langOptions=[['Chinese','中文'],['English','English'],['Japanese','日本語'],['Korean','한국어'],['German','Deutsch'],['French','Français'],['Spanish','Español'],['Italian','Italiano'],['Russian','Русский'],['Portuguese','Português']];
+  const mainRow=node('label',null,'row'),mainText=node('span','主语言');mainText.append(node('small','Coo 写 pet_say 台词与气泡用的语言，默认中文。语音语言与它不同时，语音念译文，气泡仍显示主语言。'));
+  const mainSelect=node('select');mainSelect.setAttribute('aria-label','主语言');for(const[v,label]of langOptions){const o=node('option',label);o.value=v;mainSelect.append(o);}mainRow.append(mainText,mainSelect);form.append(mainRow);
+  const langRow=node('label',null,'row'),langText=node('span','语音语言');langText.append(node('small','念出来的语言，默认中文。与主语言不同时，轻核语音会先用翻译模型把主语言台词译成这种语言再念；换语言不换音色。'));
+  const langSelect=node('select');langSelect.setAttribute('aria-label','语音语言');for(const[v,label]of langOptions){const o=node('option',label);o.value=v;langSelect.append(o);}langRow.append(langText,langSelect);form.append(langRow);
+  const trInputs={};
+  for(const[key,title,desc]of [['translateEndpoint','翻译模型地址','OpenAI 兼容接口基址，如 https://api.deepseek.com/v1。主语言与语音语言不同时用它翻译台词；留空则不翻译。'],['translateApiKeySecret','翻译模型密钥变量名','部署 .env 里的变量名（如 DEEPSEEK_USAGE_MAIN_KEY 或 DEEPSEEK_API_KEY），不是密钥本身；留空表示接口不需要鉴权。'],['translateModel','翻译模型名称','如 deepseek-chat。地址与模型名（需要时再加密钥变量名）凑齐才启用翻译。']]){
+    const row=node('label',null,'row'),text=node('span',title);text.append(node('small',desc));const input=node('input');input.type='text';input.setAttribute('aria-label',title);row.append(text,input);form.append(row);trInputs[key]=input;
+  }
   function powerFields(){for(const k of ['keepWorker','lowMemoryMiB','idleUnloadSec']) inputs[k].disabled=!inputs.lowPowerMode.checked;}
   inputs.lowPowerMode.addEventListener('change',powerFields,{signal:ctx.signal});
-  const configFeedback=fieldFeedback();const a=node('div',null,'actions');a.append(u.button('保存配置',async()=>{const values=Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,i.type==='checkbox'?i.checked:Number(i.value)]));await saveField(u,configFeedback,values);},'primary'));form.append(a,configFeedback);
+  const configFeedback=fieldFeedback();const a=node('div',null,'actions');a.append(u.button('保存配置',async()=>{const values={...Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,i.type==='checkbox'?i.checked:Number(i.value)])),speechLanguage:langSelect.value,mainLanguage:mainSelect.value,translateEndpoint:trInputs.translateEndpoint.value.trim(),translateApiKeySecret:trInputs.translateApiKeySecret.value.trim(),translateModel:trInputs.translateModel.value.trim()};await saveField(u,configFeedback,values);},'primary'));form.append(a,configFeedback);
   const fixed=card('音色稳定性');fixed.append(node('p','原速 1.0 · 种子 44 · 固定参考音色特征'),node('p','这些参数不作为普通设置开放，避免出现保存无效、意外变声或不完整输出。音色切换请到“音色库”。','muted'));
-  u.content.append(form,fixed);void ctx.invoke('state').then(s=>{if(ctx.signal.aborted)return;for(const[k,i]of Object.entries(inputs)){if(i.type==='checkbox')i.checked=s.values[k];else i.value=s.values[k];}powerFields();}).catch(e=>u.notice.textContent=e.message);
+  u.content.append(form,fixed);void ctx.invoke('state').then(s=>{if(ctx.signal.aborted)return;for(const[k,i]of Object.entries(inputs)){if(i.type==='checkbox')i.checked=s.values[k];else i.value=s.values[k];}langSelect.value=s.values.speechLanguage||'Chinese';mainSelect.value=s.values.mainLanguage||'Chinese';trInputs.translateEndpoint.value=s.values.translateEndpoint||'';trInputs.translateApiKeySecret.value=s.values.translateApiKeySecret||'';trInputs.translateModel.value=s.values.translateModel||'';powerFields();}).catch(e=>u.notice.textContent=e.message);
 }};
 const voices={mount(ctx){
   const u=shell(ctx,'音色库','音色作为独立 ZIP 数据包导入。导入不会自动替换当前声音，选择后重新加载生效。');

@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 from .native_abi import Init, Params, Voice, Audio, Chunk, Cancel, F32
 from .config import reference, REFERENCE_TEXT
+from .languages import normalize_language
 
 MODEL_HASHES = {
     'model': 'd54dbaf10591421fa764ed630d764efa717ae40cd959bd48c66d4eb1af226426',
@@ -142,6 +143,9 @@ def configure_vulkan(config):
 
 class NativeEngine:
     sample_rate = 24000
+    # Target speech language (native ABI name, see languages.py). The reference
+    # voice stays the fixed approved one; only what it speaks changes.
+    language = 'Chinese'
     # Re-anchor longer replies at natural clause boundaries. Short utterances
     # retain their approved seed, sampling and waveform unchanged.
     speech_piece_limit = 32
@@ -320,7 +324,10 @@ class NativeEngine:
             raise ValueError('Native synthesis requires 1-60 characters per piece')
         if self.conditioning_signature() != self._conditioning_signature:
             raise RuntimeError('Reference conditioning changed; refusing to switch voice mid-utterance')
-        cache_key = (self._conditioning_signature, text)
+        language = normalize_language(getattr(self, 'language', 'Chinese'))
+        # The same words in another language are different audio: the cache key
+        # must carry the language or an English line could replay Chinese PCM.
+        cache_key = (self._conditioning_signature, language, text)
         cached = self.pcm_cache.get(cache_key) if self.cache_repeated else None
         self.last_cache_hit = cached is not None
         if cached is not None:
@@ -332,7 +339,7 @@ class NativeEngine:
             return
         p = Params(); self.dll.qt_tts_default_params(C.byref(p))
         from .speech_text import complete_native_piece
-        p.text = complete_native_piece(text).encode(); p.lang = b'Chinese'; p.ref_text = self.reference_text.encode()
+        p.text = complete_native_piece(text, language).encode(); p.lang = language.encode(); p.ref_text = self.reference_text.encode()
         p.speaker = None  # Always use the full reference, never a native preset.
         p.ref_spk_emb = self.voice.ref_spk_emb; p.ref_spk_dim = self.voice.ref_spk_dim
         p.ref_codes = self.voice.ref_codes; p.ref_T = self.voice.ref_T

@@ -2,6 +2,14 @@
 
 作者 **Asryto**。扩展市场按版本显示这里的说明。
 
+## 未发布 · 多语言语音（同一音色说多种语言）
+
+- 新增配置项 `mainLanguage`（主语言：Coo 写 pet_say 台词与气泡用，默认 Chinese）与 `speechLanguage`（语音语言：念出来用，默认 Chinese）；可选 中文 / English / 日本語 / 한국어 / Deutsch / Français / Español / Italiano / Русский / Português。两者相同则照旧直读；不同时气泡保留主语言原文、语音念译文；换语言不换音色、种子与采样参数。
+- 新增翻译模型配置 `translateEndpoint` / `translateModel` / `translateApiKeySecret`（OpenAI 兼容 `/chat/completions`，密钥变量名经 `ctx.secret` 读部署 .env）；未配置或失败时回退用主语言原文的声音朗读，不会拿外语嗓音硬读原文。
+- 配置页 WebUI 新增「主语言」「语音语言」下拉与三项翻译设置并回显；「试听一句」与真实说话走同一条翻译/朗读计划；译文按「语言 + 原文」缓存（≤200 条）。
+- `runtime.speak()` 每条请求带上 `language`；环境提示词 `{{softVoice.language}}` 说明主语言、语音语言以及翻译是否就绪，要求模型按主语言写台词，不要为了语音语言改写台词。
+- 需配合引擎侧 `language` 支持（同仓库 `src/coopanion_soft_voice` 同步更新）。
+
 ## 0.4.11
 
 - 修复气泡同步在 Coopanion 0.2.1 上被判为「缺少显示适配桥」：判定从写死的桌宠版本号（只认 0.1.4）改成按能力检查——页面里有没有钩子标记、浏览器端脚本在不在、四个调用点是否齐全。桌宠 0.2.0 已经内置这套钩子，之前却被版本号挡在门外。

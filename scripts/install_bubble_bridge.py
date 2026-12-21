@@ -8,6 +8,9 @@ helper=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(helper)
 MARKER=helper.MARKER
 HOOKS=helper.HOOKS
+HOOKS_0_2_0=helper.HOOKS_0_2_0
+HOOK_SETS=helper.HOOK_SETS
+VERIFIED_PATCH_VERSIONS=helper.VERIFIED_PATCH_VERSIONS
 patched=helper.patched
 install_bridge=helper.install_bridge
 

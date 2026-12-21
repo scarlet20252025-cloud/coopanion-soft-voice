@@ -17,6 +17,7 @@ const definition = {
     dataDir: ctx.dataDir,
     botDir: ctx.botDir,
     persist: ctx.persist,
+    secret: (name) => ctx.secret?.(name),
     requestDesktopRestart:restartRequest(ctx.dataDir),
   }),
   describe: {
