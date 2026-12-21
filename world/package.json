@@ -33,6 +33,21 @@
     "kind": "world",
     "api": 6,
     "displayName": "轻核语音 · Qwen3-TTS 超轻量高速语音引擎",
+    "tags": [
+      "voice",
+      "local",
+      "external-setup"
+    ],
+    "locales": {
+      "zh": {
+        "displayName": "轻核语音 · Qwen3-TTS 超轻量高速语音引擎",
+        "description": "Coopanion 的本地语音扩展：用 Qwen3-TTS 0.6B Base Q8（Vulkan 核显/独显）和固定的 `soft-child-design-2` 音色朗读桌宠的 `pet_say` 台词。\n\n- **离线合成**：不调用云端语音 API；流式播放、气泡同步与可选低功耗休眠。\n- **同一副音色说 10 种语言**：中文、English、日本語、한국어、Deutsch、Français、Español、Italiano、Русский、Português。**主语言**（气泡 / 台词）与**语音语言**（念出来）可分开选：相同就照读；不同则气泡保留主语言原文、语音念译文（需在「配置」页填一个 OpenAI 兼容翻译模型，可选）。\n- **可部署性**：安装后在主页「一键下载并安装」模型与运行时；可选核显/独显，界面显示加载、断流与内存指标，诊断报告可导出。"
+      },
+      "en": {
+        "displayName": "Light-core Voice · Qwen3-TTS ultra-light TTS engine",
+        "description": "A local voice World for Coopanion: speaks the pet's `pet_say` lines with Qwen3-TTS 0.6B Base Q8 on Vulkan (iGPU or dGPU) and a fixed `soft-child-design-2` voice.\n\n- **Offline synthesis**: no cloud speech API; streaming playback, bubble sync and optional low-power sleep.\n- **Ten languages, one voice**: Chinese, English, Japanese, Korean, German, French, Spanish, Italian, Russian, Portuguese. Pick the **main language** (bubble / text) and the **speech language** (spoken) independently: same → read as written; different → the bubble keeps the main-language text and the voice reads a translation (uses an optional OpenAI-compatible translation model configured in the Settings panel).\n- **Deployable**: download and install the model and runtime from the home panel; explicit iGPU/dGPU choice, load/stall/memory metrics and exportable diagnostics."
+      }
+    },
     "describe": "describe.json",
     "webUiClient": "dist/webui-0.4.10.js",
     "webUiStyle": "dist/webui-0.4.10.css"
