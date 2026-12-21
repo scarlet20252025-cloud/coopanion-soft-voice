@@ -1,6 +1,6 @@
 # 轻核语音 · Qwen3-TTS 超轻量高速语音引擎
 
-作者：**Asryto & stevenzero** · npm 包 `cortico-world-soft-voice` · Cortico World API 5
+作者：**Asryto & StevenZero** · npm 包 `cortico-world-soft-voice` · Cortico World API 5
 
 Coopanion 的独立本地 TTS 扩展，使用 Qwen3-TTS 0.6B Base Q8、Vulkan 核显/独显和已确认的 `soft-child-design-2` 音色。无需旧 CosyVoice 扩展、语音 API key、PyTorch 或 CUDA。
 

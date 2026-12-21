@@ -4,7 +4,7 @@
   "type": "module",
   "description": "轻核语音 · Qwen3-TTS 超轻量高速语音引擎 · Asryto：离线合成、核显/独显可选、流式播放、气泡同步与低功耗休眠；同一副音色说 10 种语言（主语言气泡 / 语音语言独立，按需翻译念稿）。RTX 4050 实测专用显存约 1 GiB；语音合成无需 API key，可选翻译模型需自备，模型需另行部署。",
   "license": "MIT",
-  "author": "Asryto & stevenzero",
+  "author": "Asryto & StevenZero",
   "keywords": [
     "cortico-world",
     "coopanion",
