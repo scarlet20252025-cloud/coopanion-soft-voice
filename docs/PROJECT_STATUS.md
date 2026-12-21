@@ -8,8 +8,8 @@
 
 | 组件 | 状态 |
 |---|---|
-| 语音引擎 | 0.5.6，完整安装包与代码更新清单已发布；内嵌的 World 与市场同为 0.4.10 |
-| World / npm | cortico-world-soft-voice 0.4.10，world 契约 6 |
+| 语音引擎 | 0.5.9，完整安装包与代码更新清单已发布；内嵌的 World 与市场同为 0.4.12 |
+| World / npm | cortico-world-soft-voice 0.4.12，world 契约 6 |
 | 默认模型 | 固定音色 Qwen3-TTS 0.6B Base Q8 精简版，FP32 渐进 KV；不是几十 MB 模型 |
 | 国内资源 | 魔搭 Asryto/QingHe-Qwen3-TTS 镜像按版本保存完整包，必须与 GitHub 同版本逐字节一致；**新增版本用新文件名上传，不覆盖旧文件**，否则仍在使用旧清单的用户会校验失败 |
 | 独立诊断 | Intel 核显双击工具 1.0.0，独立预发行资源；不是生产引擎升级 |

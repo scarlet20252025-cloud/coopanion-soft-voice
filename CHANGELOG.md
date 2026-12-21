@@ -2,6 +2,14 @@
 
 作者：Asryto。引擎与 World 分别标版本；旧包保留供回退。
 
+## 0.5.9 · 多语言语音与 Coopanion 0.2.28 气泡桥
+
+- 引擎支持 10 种语音语言（中文 / English / 日本語 / 한국어 / Deutsch / Français / Español / Italiano / Русский / Português），由 World 的 `speechLanguage` 经 worker 的 `language` 参数传入；固定音色、种子与采样参数不变。PCM 缓存键加入语言，避免同句不同语言命中旧音频。
+- 非中文的拉丁语系按词边界断句（`split_words_text`），不再按汉字数硬切；`complete_native_piece` 按语言补全句末标点，中文路径保持原样。
+- 气泡同步适配 Coopanion 0.2.28 自带的桌宠 0.2.0 重建页面：除 0.1.4 外也支持 0.2.0 的钩子集；已带钩子的页面直接复用，不重复打补丁。
+- 完整包与更新包同步内嵌 World **0.4.12**（主语言 / 语音语言分离、按需翻译念稿、10 种气泡文字与语音语言），World 署名 `Asryto & StevenZero`。
+- 修复 `model_speech_pieces` 对非字符串 `language` 的回退，恢复 playback 的长文本分段测试。
+
 ## 0.5.8 · 修复气泡同步的桌宠版本门槛
 
 - Coopanion 0.2.1 的桌宠是 `cortico-world-desktop-pet` **0.2.0**，已内置气泡显示适配的钩子与浏览器端脚本（与本仓库 `world/src/bubble-client.js` 逐字节相同），但扩展把桌宠版本写死成 0.1.4，于是气泡同步被判定为「缺少显示适配桥」，开关开着也不生效。
