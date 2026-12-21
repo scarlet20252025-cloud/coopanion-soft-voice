@@ -7,6 +7,7 @@ Coopanion 的独立本地 TTS 扩展，使用 Qwen3-TTS 0.6B Base Q8、Vulkan �
 ## 特点与优势
 
 - **离线发声，无语音接口费用**：模型部署后在本机合成，不向云端语音服务发送朗读内容；桌宠的聊天模型账号仍单独配置。
+- **同一副音色说 10 种语言**：主语言（气泡 / 台词，默认中文）与语音语言（念出来）各自独立选：中文、English、日本語、한국어、Deutsch、Français、Español、Italiano、Русский、Português。两者不同时，气泡照旧显示主语言原文、语音念翻译后的台词（需自备 OpenAI 兼容翻译模型，见下）；合成本身在本地，翻译以外的内容不出本机。
 - **轻量模型，较低显存占用**：Q8 模型配合渐进 KV 缓存、计算图精简和按需文本嵌入。本机 RTX 4050 Laptop GPU 正常合成专用显存实测约 1045 MiB（1.02 GiB），并非所有设备的保证，也不是系统 RAM 要求。[实测对照](https://github.com/scarlet20252025-cloud/coopanion-soft-voice/blob/main/docs/PERFORMANCE_0.5.2.md)
 - **核显、独显可选**：使用 Vulkan；支持明确选择推理设备，显示保存、切换和实际生效状态，不偷偷换到其他显卡。
 - **流式播放与气泡同步**：边生成边播放，气泡可等待当前段读完再切换；慢设备可用整句缓冲优先保证连续播放。
@@ -31,6 +32,7 @@ Coopanion 的独立本地 TTS 扩展，使用 Qwen3-TTS 0.6B Base Q8、Vulkan �
 
 - 同一个按钮控制启用、加载取消和停止；显示真实加载阶段、等待时间和成功/失败状态。
 - 流式朗读 `pet_say`，音量、试听、清队列、过期丢弃、有限排队及性能曲线。
+- 多语言语音（「配置」页）：主语言 / 语音语言下拉，默认都是中文。选成不同语言时，轻核语音用翻译模型把台词译成语音语言再念——翻译模型地址、模型名、部署 `.env` 里的密钥变量名三项填齐才启用（如 `https://api.deepseek.com/v1`、`deepseek-chat`、`DEEPSEEK_API_KEY`）；留空或调用失败则回退按原文用主语言的声音念。开启翻译会把台词文本发给所配置的翻译接口；不翻译时完全在本地。「试听一句」走同一条翻译 / 朗读流程，译文按「语言 + 原文」缓存。
 - 独立气泡同步选项：首次默认开启，等本段实际读完后再切换下一段；关闭只恢复文字计时，保留手动选择。
 - 可选低功耗模式：空闲或内存紧张时释放模型，不打断当前播放；下一句话自动唤醒。可保留工作进程或完全退出。休眠不会被误报为未部署。
 - 进程内存、启动保护、首次出声、断流和设备欠载的真实数据；没有实测时不编造数值。
@@ -45,9 +47,10 @@ Coopanion 的独立本地 TTS 扩展，使用 Qwen3-TTS 0.6B Base Q8、Vulkan �
 - [音色制作与 ZIP 打包](https://github.com/scarlet20252025-cloud/coopanion-soft-voice/blob/main/docs/VOICE_PACKS.md)
 - [官方 Cortico 接口与气泡桥兼容范围](https://github.com/scarlet20252025-cloud/coopanion-soft-voice/blob/main/docs/CORTICO_COMPATIBILITY.md)
 - [内存优化与验证记录](https://github.com/scarlet20252025-cloud/coopanion-soft-voice/blob/main/docs/MEMORY_OPTIMIZATION.md)
+- [多语言语音（主语言 / 语音语言 / 翻译配置）](https://github.com/scarlet20252025-cloud/coopanion-soft-voice/blob/main/docs/LANGUAGES.md)
 - [报告问题](https://github.com/scarlet20252025-cloud/coopanion-soft-voice/issues)
 
-当前气泡显示桥适配官方桌宠包 0.1.4，完整安装器会安装；未知版本或结构变化会提示。单独市场扩展不会自动下载模型、修改聊天账号或注册开机自启。
+当前气泡显示桥适配官方桌宠包 0.1.4 与 0.2.0（Coopanion 0.2.28 自带）；会按实际版本安装对应补丁，未知版本或结构变化会提示。单独市场扩展不会自动下载模型、修改聊天账号或注册开机自启。
 
 代码 MIT。原生引擎、模型和 Python 等依赖保留各自许可证，见仓库第三方说明与完整包的 licenses 目录。
 
