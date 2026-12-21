@@ -50,7 +50,7 @@ def digest(file):
  with file.open('rb') as f:
   for block in iter(lambda:f.read(4*1024**2),b''):h.update(block)
  return h.hexdigest()
-def upload(release,file,sha):
+def _upload_once(release,file,sha):
  if digest(file)!=sha:raise RuntimeError('Local checksum mismatch')
  assets=api('/releases/'+str(release['id'])+'/assets');old=next((v for v in assets if v['name']==file.name),None)
  if old:
@@ -72,10 +72,19 @@ def upload(release,file,sha):
    conn.send(block);sent+=len(block)
    if sent>=next_report:print(json.dumps({'file':file.name,'uploadedPercent':round(sent/file.stat().st_size*100)}),flush=True);next_report+=32*1024**2
  response=conn.getresponse();raw=response.read();conn.close()
- if response.status!=201:raise RuntimeError('Upload HTTP '+str(response.status))
+ if response.status!=201:raise RuntimeError('Upload HTTP '+str(response.status)+': '+raw[:200].decode('utf-8','replace'))
  result=json.loads(raw)
  if result['size']!=file.stat().st_size or result.get('digest')!='sha256:'+sha:raise RuntimeError('GitHub digest mismatch')
  return result
+
+def upload(release,file,sha):
+ last=None
+ for attempt in range(1,4):
+  try:return _upload_once(release,file,sha)
+  except Exception as exc:
+   last=exc;print(json.dumps({'uploadRetry':file.name,'attempt':attempt,'error':str(exc)[:300]}),flush=True)
+   if attempt<3:time.sleep(10*attempt)
+ raise last
 main=release('v'+version);technical=release('updates-v'+version,True)
 assets=[(main,folder/report['file'],report['sha256']),(main,folder/(report['file']+'.sha256'),None),(technical,folder/'update'/update['patch']['file'],update['patch']['sha256']),(technical,folder/'update'/(update['patch']['file']+'.sha256'),None)]
 if a.action=='prepare':
