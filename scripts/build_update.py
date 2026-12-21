@@ -26,7 +26,7 @@ def build(wheel,profile,output,world_package=None):
     for folder in ('docs',):
         for file in (ROOT/folder).rglob('*'):
             if file.is_file() and '__pycache__' not in file.parts and 'test' not in file.parts and permitted(file.relative_to(ROOT).as_posix(),__version__):files[file.relative_to(ROOT).as_posix()]=file.read_bytes()
-    for name in ('activate_portable.py','verify_deployment.py','install_world.py','install_bubble_bridge.py','install-portable.ps1','find-coopanion.ps1','collect-diagnostics.ps1','report_issue.py'):
+    for name in ('activate_portable.py','verify_deployment.py','install_world.py','install-portable.ps1','find-coopanion.ps1','collect-diagnostics.ps1','report_issue.py'):
         files['scripts/'+name]=(ROOT/'scripts'/name).read_bytes()
     files['scripts/gpu_memory.py']=(ROOT/'src/coopanion_soft_voice/gpu_memory.py').read_bytes()
     files['scripts/issue_reporting.py']=(ROOT/'src/coopanion_soft_voice/issue_reporting.py').read_bytes()

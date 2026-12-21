@@ -1,6 +1,7 @@
 import { DEFAULTS, ID } from './config.js';
 import { SoftVoiceWorld } from './world.js';
 import { restartRequest } from './restart.js';
+import { SPEAK_TOOL } from './speak-tool.js';
 
 const cloneDefaults = () => ({ ...DEFAULTS });
 
@@ -21,9 +22,9 @@ const definition = {
     requestDesktopRestart:restartRequest(ctx.dataDir),
   }),
   describe: {
-    // The World exposes no model-facing tools: it speaks pet_say text and
-    // reports its own state through envPromptVars.
-    tools: [],
+    // The only model-facing tool queues one line and returns once playback
+    // starts; pet_say remains the bubble tool. The two calls stay in order.
+    tools: [SPEAK_TOOL],
     events: []
   }
 };

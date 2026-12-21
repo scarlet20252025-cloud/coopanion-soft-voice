@@ -15,9 +15,9 @@ function fixture(){
   return {w,events};
 }
 test('explicit discrete hot switch stops the old worker and preserves other preferences',async()=>{
-  const {w,events}=fixture();w.opts.cfg.syncBubbles=false;w.opts.cfg.volume=27;
+  const {w,events}=fixture();w.opts.cfg.maxQueue=7;w.opts.cfg.volume=27;
   await w.selectDevice('NVIDIA');assert.deepEqual(events,['stop','start']);
-  assert.equal(w.opts.cfg.deviceName,'NVIDIA');assert.equal(w.opts.cfg.syncBubbles,false);assert.equal(w.opts.cfg.volume,27);assert.equal(w.switchingDevice,false);
+  assert.equal(w.opts.cfg.deviceName,'NVIDIA');assert.equal(w.opts.cfg.maxQueue,7);assert.equal(w.opts.cfg.volume,27);assert.equal(w.switchingDevice,false);
   assert.equal(w.status().selectedDeviceName,'NVIDIA');assert.equal(w.status().switchingDevice,false);assert.equal(w.status().deviceChange.state,'success');
 });
 test('busy or absent GPU cannot trigger a device switch',async()=>{

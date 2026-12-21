@@ -1,5 +1,7 @@
 # Cortico 官方契约与本地适配
 
+> 2026-12-21 更新：World 0.4.13 起，起声同步改用官方可接受的模型工具顺序：环境提示词要求每次 `pet_say` 前先调用 `softvoice_speak`（text 与 `pet_say` 的 script 相同），工具按顺序执行，`softvoice_speak` 在音频开始播放时返回，紧接着的 `pet_say` 让气泡随语音响起出现。扩展不再改写桌宠页面 `pet-app.js`，也不替换 `PetServer.prototype.handle`；旧版的 `install_bubble_bridge.py`、`bubble-bridge.js`、`bubble-sync.js`、`bubble-client.js` 已移除。
+
 核对日期：2026-10-13。实际部署验证目标：Coopanion **0.1.24** 所带 Cortico **World API 5**。
 同时阅读以下官方教程，并以安装版实际源码核对接口；不假设 main 分支的新接口已被桌宠采用。
 

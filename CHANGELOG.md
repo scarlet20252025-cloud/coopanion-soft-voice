@@ -2,12 +2,12 @@
 
 作者：Asryto。引擎与 World 分别标版本；旧包保留供回退。
 
-## 0.5.9 · 多语言语音与 Coopanion 0.2.28 气泡桥
+## 0.5.9 · 多语言语音与按官方规则的起声同步
 
 - 引擎支持 10 种语音语言（中文 / English / 日本語 / 한국어 / Deutsch / Français / Español / Italiano / Русский / Português），由 World 的 `speechLanguage` 经 worker 的 `language` 参数传入；固定音色、种子与采样参数不变。PCM 缓存键加入语言，避免同句不同语言命中旧音频。
 - 非中文的拉丁语系按词边界断句（`split_words_text`），不再按汉字数硬切；`complete_native_piece` 按语言补全句末标点，中文路径保持原样。
-- 气泡同步适配 Coopanion 0.2.28 自带的桌宠 0.2.0 重建页面：除 0.1.4 外也支持 0.2.0 的钩子集；已带钩子的页面直接复用，不重复打补丁。
-- 完整包与更新包同步内嵌 World **0.4.12**（主语言 / 语音语言分离、按需翻译念稿、10 种气泡文字与语音语言），World 署名 `Asryto & StevenZero`。
+- 按官方扩展市场规则重做起声同步（World 0.4.13）：移除改写 Coopanion 桌宠页面 `pet-app.js` 的安装脚本和替换 `PetServer.prototype.handle` 的适配桥；新增模型工具 `softvoice_speak`，环境提示词要求每次 `pet_say` 前先调用它（text 相同），工具按顺序执行，气泡在语音响起时出现。
+- 完整包与更新包同步内嵌 World **0.4.13**（主语言 / 语音语言分离、按需翻译念稿、10 种气泡文字与语音语言），World 署名 `Asryto & StevenZero`。
 - 修复 `model_speech_pieces` 对非字符串 `language` 的回退，恢复 playback 的长文本分段测试。
 
 ## 0.5.8 · 修复气泡同步的桌宠版本门槛

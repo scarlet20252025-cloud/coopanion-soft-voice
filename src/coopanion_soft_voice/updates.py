@@ -84,7 +84,7 @@ def check(root,extensions=None):
          releaseUrl=f'https://github.com/{REPO}/releases/tag/v{release["version"]}')
     return release
 
-PATCH_SCRIPT_FILES=('activate_portable.py','verify_deployment.py','install_world.py','install_bubble_bridge.py','install-portable.ps1','find-coopanion.ps1','collect-diagnostics.ps1','collect_diagnostics.py','report_issue.py','issue_reporting.py','gpu_memory.py')
+PATCH_SCRIPT_FILES=('activate_portable.py','verify_deployment.py','install_world.py','install-portable.ps1','find-coopanion.ps1','collect-diagnostics.ps1','collect_diagnostics.py','report_issue.py','issue_reporting.py','gpu_memory.py')
 
 # An update patch is unpacked by the engine that is *already installed*, so its
 # member list must stay inside what the oldest supported engine accepts; adding

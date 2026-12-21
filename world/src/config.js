@@ -3,7 +3,7 @@ import { SPEECH_LANGUAGE_VALUES, DEFAULT_SPEECH_LANGUAGE } from './languages.js'
 export const ID = 'soft-voice';
 const K = `worlds.${ID}`;
 
-export const DEFAULTS = Object.freeze({ enabled: false, volume: 65, pollMs: 180, maxQueue: 3, maxAgeSec: 45, autoRecover: true, lowPowerMode: false, idleUnloadSec: 300, keepWorker: true, lowMemoryMiB: 1536, syncBubbles: true, playbackMode: 'auto', mainLanguage: 'Chinese', speechLanguage: DEFAULT_SPEECH_LANGUAGE, translateEndpoint: '', translateApiKeySecret: '', translateModel: '', deviceName: '', autoCheckUpdates:true, autoDiagnostics:true, autoSubmitIssues:false,cacheRepeated:true });
+export const DEFAULTS = Object.freeze({ enabled: false, volume: 65, pollMs: 180, maxQueue: 3, maxAgeSec: 45, autoRecover: true, lowPowerMode: false, idleUnloadSec: 300, keepWorker: true, lowMemoryMiB: 1536, playbackMode: 'auto', mainLanguage: 'Chinese', speechLanguage: DEFAULT_SPEECH_LANGUAGE, translateEndpoint: '', translateApiKeySecret: '', translateModel: '', deviceName: '', autoCheckUpdates:true, autoDiagnostics:true, autoSubmitIssues:false,cacheRepeated:true });
 export const CONFIG_GROUP = {
   id: `world:${ID}`, owner: `world:${ID}`,
   schema: { type: 'object', title: '轻核语音 · Qwen3-TTS 超轻量高速语音引擎', properties: {
@@ -18,7 +18,6 @@ export const CONFIG_GROUP = {
     [`${K}.translateEndpoint`]: { type: 'string', title: '翻译模型地址（OpenAI 兼容基址，如 https://api.deepseek.com/v1；留空不翻译）', default: '', maxLength: 256 },
     [`${K}.translateApiKeySecret`]: { type: 'string', title: '翻译模型密钥变量名（部署 .env 里的变量名，如 DEEPSEEK_API_KEY；留空不带鉴权）', default: '', maxLength: 128 },
     [`${K}.translateModel`]: { type: 'string', title: '翻译模型名称（如 deepseek-chat）', default: '', maxLength: 128 },
-    [`${K}.syncBubbles`]: { type: 'boolean', title: '气泡同步（默认随语音启用，可单独关闭）', default: true, 'x-hot': true },
     [`${K}.lowPowerMode`]: { type: 'boolean', title: '低功耗模式（空闲或内存紧张时自动休眠）', 'x-hot': true },
     [`${K}.keepWorker`]: { type: 'boolean', title: '休眠时保留工作进程（关闭则完全退出）', 'x-hot': true },
     [`${K}.lowMemoryMiB`]: { type: 'integer', title: '空闲内存低于此值时休眠（MiB，0 关闭）', minimum: 0, maximum: 4096, 'x-hot': true },

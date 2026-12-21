@@ -52,7 +52,7 @@ def build(args):
         target=out/'world'/name;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data)
     if world_archive.parent != out/'packages':shutil.copyfile(world_archive,out/'packages'/world_archive.name)
     scripts=out/'scripts';scripts.mkdir()
-    for file in ['activate_portable.py','verify_deployment.py','install_world.py','install_bubble_bridge.py','install-portable.ps1','find-coopanion.ps1','collect-diagnostics.ps1','report_issue.py']:
+    for file in ['activate_portable.py','verify_deployment.py','install_world.py','install-portable.ps1','find-coopanion.ps1','collect-diagnostics.ps1','report_issue.py']:
         shutil.copyfile(ROOT/'scripts'/file,scripts/file)
     shutil.copyfile(ROOT/'src/coopanion_soft_voice/gpu_memory.py',scripts/'gpu_memory.py')
     shutil.copyfile(ROOT/'src/coopanion_soft_voice/issue_reporting.py',scripts/'issue_reporting.py')

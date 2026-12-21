@@ -2,6 +2,13 @@
 
 作者 **Asryto**。扩展市场按版本显示这里的说明。
 
+## 0.4.13 · 按官方市场规则重做起声同步
+
+- **不再修改 Coopanion 宿主**：移除改写桌宠页面 `web/pet-app.js` 的安装脚本 `install_bubble_bridge.py`、浏览器端桥脚本，以及替换 `PetServer.prototype.handle` 的适配桥 `/api/soft-voice/bubble-sync`；卸载后不会留下对宿主文件的改动。
+- **新的起声同步**：新增模型工具 `softvoice_speak`。环境提示词要求每次 `pet_say` 前先调用它（text 与 `pet_say` 的 script 逐字相同），紧接着调用 `pet_say`；工具按顺序执行，`softvoice_speak` 在音频开始播放时返回（最多等 3 秒），气泡随语音响起出现。未调用该工具时仍回退到自动朗读 `pet_say`，只是气泡与语音不一定对齐。
+- 移除配置项「气泡同步」（`syncBubbles`）与控制页的开关；同步改由上述工具顺序完成，不改宿主文件、不改其它扩展配置。
+- WebUI 控制页说明起声同步方式；`describe.json` 增加 `softvoice_speak` 工具声明。
+
 ## 0.4.12 · 多语言语音（同一音色说多种语言）
 
 - 修复 Coopanion 0.2.28 自带桌宠 0.2.0 的气泡同步适配桥：除 0.1.4 外也支持 0.2.0 的页面钩子；已带钩子的页面仍直接复用，不重复打补丁。

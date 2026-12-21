@@ -6,7 +6,7 @@ names.buffering='等待连续播放';
 const ms = n => `${fmt(n)} ms`;
 function fieldFeedback(){const e=node('p',null,'field-feedback');e.setAttribute('role','status');e.setAttribute('aria-live','polite');return e;}
 function savedMessage(values={}){
-  const labels={volume:'音量',playbackMode:'播放策略',speechLanguage:'语音语言',mainLanguage:'主语言',translateEndpoint:'翻译模型地址',translateApiKeySecret:'翻译模型密钥变量名',translateModel:'翻译模型名称',lowPowerMode:'低功耗模式',syncBubbles:'气泡同步',autoCheckUpdates:'自动检查更新',autoDiagnostics:'自动保存诊断',autoSubmitIssues:'自动提交 Issue',cacheRepeated:'重复语句缓存'};
+  const labels={volume:'音量',playbackMode:'播放策略',speechLanguage:'语音语言',mainLanguage:'主语言',translateEndpoint:'翻译模型地址',translateApiKeySecret:'翻译模型密钥变量名',translateModel:'翻译模型名称',lowPowerMode:'低功耗模式',autoCheckUpdates:'自动检查更新',autoDiagnostics:'自动保存诊断',autoSubmitIssues:'自动提交 Issue',cacheRepeated:'重复语句缓存'};
   const modes={auto:'自动',buffered:'优先连续',stream:'优先开口'};
   const pairs=Object.entries(values);
   return pairs.length===1?'已保存：'+(labels[pairs[0][0]]||'设置')+' · '+(typeof pairs[0][1]==='boolean'?(pairs[0][1]?'已开启':'已关闭'):pairs[0][0]==='volume'?pairs[0][1]+'%':modes[pairs[0][1]]||pairs[0][1]):'配置已保存并生效';
@@ -182,6 +182,7 @@ const controls={mount(ctx){
   for(const [label,method]of [['试听一句','test'],['重试恢复','recover'],['清空待说队列','clearQueue']]){
     const b=u.button(label,async()=>{await u.act(method);await refresh();});actionButtons[method]=b;if(method==="recover")b.hidden=true;if(method==="test")b.disabled=true;actions.append(b);
   }hero.append(actions);
+  hero.append(node('p','起声同步：模型先调用 softvoice_speak、再调用 pet_say；工具按顺序执行，气泡在语音响起时出现，不修改桌宠文件。','muted'));
   const volume=card('播放音量'),range=node('input'),output=node('strong');range.type='range';range.min=0;range.max=100;range.step=1;range.setAttribute('aria-label','播放音量');range.addEventListener('input',()=>{output.textContent=range.value+'%';volumeFeedback.textContent='待保存：'+range.value+'%';},{signal:ctx.signal});range.addEventListener('change',async()=>{const previous=latest?.values.volume??65;range.disabled=true;if(!await saveField(u,volumeFeedback,{volume:Number(range.value)})){range.value=previous;output.textContent=previous+'%';}range.disabled=false;await refresh();},{signal:ctx.signal});
   const volumeFeedback=fieldFeedback();volume.append(output,range,volumeFeedback,node('p','0% 跳过后续合成并保留模型。当前播放可点击上方“停止语音”中断并释放模型。','muted'));
   let lowPower=false;
@@ -189,12 +190,6 @@ const controls={mount(ctx){
   const powerFeedback=fieldFeedback();const powerButton=u.button('低功耗模式',async()=>{await saveField(u,powerFeedback,{lowPowerMode:!lowPower},()=>refresh());},'power-switch');powerButton.setAttribute('role','switch');powerButton.setAttribute('aria-checked','false');powerButton.setAttribute('aria-label','低功耗模式');
   const powerHelp=node('details',null,'power-help');powerHelp.append(node('summary','说明'),node('p','开启后按配置的空闲时间或内存阈值释放模型，不打断播放；下一句话自动唤醒，首句多一段加载等待。关闭后保持常驻。休眠时间、阈值和是否保留进程在“配置”页调整。','muted'));
   power.append(powerButton,powerHint,powerHelp,powerFeedback);
-  let syncBubbles=true;
-  const syncOption=node('div',null,'feature-option'),syncCopy=node('div',null,'feature-copy'),syncHint=node('p',null,'muted'),syncTitle=node('div',null,'feature-title'),syncFeedback=fieldFeedback();
-  syncOption.setAttribute('aria-label','独立功能：气泡同步');syncHint.id='lva-bubble-sync-hint';syncHint.setAttribute('role','status');
-  const syncButton=u.button('读取状态…',async()=>{await saveField(u,syncFeedback,{syncBubbles:!syncBubbles},()=>refresh());},'power-switch');syncButton.setAttribute('role','switch');syncButton.setAttribute('aria-label','气泡同步');syncButton.setAttribute('aria-describedby',syncHint.id);syncButton.disabled=true;
-  syncButton.title='首次默认开启，语音就绪后生效。记住你的选择；关闭此功能不会停止语音。';
-  syncTitle.append(node('strong','气泡同步'),syncButton);syncCopy.append(syncTitle,syncHint,syncFeedback);syncOption.append(syncCopy);hero.append(syncOption,power);
   const playbackCard=card('播放策略'),playbackSelect=node('select'),playbackHint=node('p',null,'muted');playbackSelect.setAttribute('aria-label','播放策略');
   for(const[value,label]of [['auto','自动（按生成速度判断）'],['buffered','优先连续（整句生成后播）'],['stream','优先开口（可能断续）']]){const option=node('option',label);option.value=value;playbackSelect.append(option);}
   let playbackSaving=false;const playbackFeedback=fieldFeedback();playbackSelect.addEventListener('change',async()=>{const previous=latest?.values.playbackMode||'auto';playbackSaving=true;playbackSelect.disabled=true;try{if(!await saveField(u,playbackFeedback,{playbackMode:playbackSelect.value}))playbackSelect.value=previous;}finally{playbackSaving=false;playbackSelect.disabled=false;await refresh();}},{signal:ctx.signal});playbackCard.append(playbackSelect,playbackFeedback,playbackHint);
@@ -236,8 +231,6 @@ const controls={mount(ctx){
     deployFeedback.textContent=(task.phase&&task.phase!=='idle'?task.detail:d.installed?'模型与运行环境已就绪，无需重复下载。':'下载约 1.09 GiB，至少需 3 GiB 空闲磁盘；自动校验并安装，无需自行安装 Python。')+(task.source?' · '+task.source:'')+(task.phase==='downloading'?' · '+(task.percent??0)+'% · '+((task.bytesPerSecond||0)/1024**2).toFixed(1)+' MiB/s':'');
     latest=s;const enabled=requestedEnabled??s.speechEnabled;
     lastFailure.hidden=!s.lastRequestFailure;lastFailure.textContent=s.lastRequestFailure?`最近一次朗读异常：${s.lastRequestFailure.detail}`:'';
-    syncBubbles=!!s.values.syncBubbles;syncButton.textContent=syncBubbles?'已开启':'已关闭';syncButton.setAttribute('aria-checked',String(syncBubbles));syncButton.disabled=false;
-    syncHint.textContent={disabled:'按原版文字计时切换，语音照常播放',voice_off:'已预选 · 开启语音后自动生效（首次默认开启）',muted:'已预选 · 当前静音，气泡按文字计时切换',unavailable:'缺少显示适配桥，请按安装教程接入后重启桌宠',waiting_voice:'已预选 · 等待语音准备完成后自动生效',active:'正在生效 · 等本段语音读完，再切换下一气泡'}[s.bubbleSync?.phase]||'正在读取同步状态';
     const starting=!!(pendingStartAt||enabled&&(s.initializing||s.toggling)),stopping=!!(stopPending||s.toggling&&!s.speechEnabled),ready=s.speechEnabled&&s.accepting&&!['waiting_memory','error','waiting_user','disabled'].includes(s.phase);
     startButton.disabled=installing||stopping||s.switchingDevice||s.updating;startButton.textContent=s.switchingDevice?'设备切换中…':s.updating?'更新中…':stopping?'正在停止…':starting?'加载中 · 点击取消':enabled?'停止语音':'开启语音';startButton.title=starting?'点击取消加载并释放模型':enabled?'停止播放并释放语音模型':'开启本地语音';hero.setAttribute('aria-busy',String(starting||stopping));
     for(const [key,disabled] of [['test',!ready||starting||stopping||s.speaking||s.queueLength>0||s.values.volume===0],['recover',starting||stopping]]){actionButtons[key].disabled=!!disabled;actionButtons[key].dataset.locked=String(!!disabled);}

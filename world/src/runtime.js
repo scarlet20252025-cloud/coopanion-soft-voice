@@ -164,6 +164,7 @@ export class SoftVoiceRuntime {
         const p = this.pending.get(msg.id);
         this.lastSpeech = { id: msg.id, synthesisMs: msg.synthesisMs, queueWaitMs: p?.queueWaitMs ?? 0,
           startDelayMs: p?.receivedAt ? Date.now() - p.receivedAt : null };
+        if (p?.onStart) { const start = p.onStart; p.onStart = null; try { start(); } catch { /* waiter only releases a tool call */ } }
       }
     } else if (msg.type === 'ready' || msg.type === 'done') {
       const key = msg.type === 'ready' ? '__ready__' : msg.id;
@@ -190,14 +191,15 @@ export class SoftVoiceRuntime {
       } else this.fail(new Error(msg.error || '语音合成失败'),msg.errorCode==='memory_guard'?'memory_guard':'worker_error');
     }
   }
-  async speak(text, { receivedAt = Date.now(), language } = {}) {
+  async speak(text, { receivedAt = Date.now(), language, onStart } = {}) {
     await this.ensure();
     if (!this.worker?.stdin?.writable) throw new Error('语音进程不可用');
     const id = 's' + (++this.seq);
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => { this.fail(new Error('语音生成或播放超时，请恢复语音'),'speech_timeout'); void this.terminateWorker(this.worker).catch(err=>this.fail(err)); }, 180000);
       this.pending.set(id, { resolve: result => { clearTimeout(timer); resolve(result); },
-        reject: err => { clearTimeout(timer); reject(err); }, receivedAt, queueWaitMs: Date.now() - receivedAt });
+        reject: err => { clearTimeout(timer); reject(err); }, receivedAt, queueWaitMs: Date.now() - receivedAt,
+        onStart: typeof onStart === 'function' ? onStart : null });
       this.worker.stdin.write(JSON.stringify({ id, text, speed: 1, volume: this.cfg.volume, playbackMode:this.cfg.playbackMode||'auto',cacheRepeated:this.cfg.cacheRepeated!==false, language: language || this.cfg.speechLanguage || 'Chinese' }) + '\n', err => { if (err) this.fail(err); });
     });
   }

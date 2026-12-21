@@ -20,7 +20,7 @@
 一个 **Windows 上的 Coopanion 独立语音扩展**：桌宠通过 `pet_say` 输出的文字会被自动合成并播放，不需要语音 API key，也不依赖云服务。它由两部分组成，版本分别演进：
 
 - **引擎**（Python + 原生 C++ `libqwen.dll`，Vulkan 推理，版本形如 `0.5.x`）：把 Qwen3-TTS 0.6B Base Q8 的精简版跑在核显或独显上，负责合成、分句、播放、休眠、设备切换、热更新与诊断。
-- **World 扩展**（JavaScript，版本形如 `0.4.x`，npm 包名 `cortico-world-soft-voice`，World ID `soft-voice`）：Coopanion 加载的界面与控制层，负责开关、状态、配置、音色库、气泡同步、部署与报障。
+- **World 扩展**（JavaScript，版本形如 `0.4.x`，npm 包名 `cortico-world-soft-voice`，World ID `soft-voice`）：Coopanion 加载的界面与控制层，负责开关、状态、配置、音色库、起声同步（`softvoice_speak` 工具顺序）、部署与报障。
 
 历史脉络：最早沿用上游 CosyVoice 插件（`cortico-world-cosyvoice-tts`），后来拆成独立项目并换成原生 Qwen3-TTS 推理；`scripts/install_world.py` 会取消旧插件注册、保留旧文件。0.5.0 起原生模型在本机 AMD 核显与 RTX 4050 验证通过；0.4.10 完成 Coopanion 0.2.1 的 world 契约 6 迁移。语音不再依赖任何其它语音插件。
 
@@ -63,7 +63,7 @@
 | `runtime.js` | worker 生命周期、阶段（`load_model`、`ready`、`sleeping`、`waiting_memory` 等）、内存门槛、设备探测 |
 | `deployment.js` | 一键部署：下载源选择、断点续传、校验、解压、设备选择 |
 | `updates.js` | 调用 Python 更新器并把进度转成界面状态 |
-| `bubble-sync.js` / `bubble-bridge.js` / `bubble-client.js` | 气泡同步的同步器、适配桥与浏览器端客户端 |
+| `speak-tool.js` | 起声同步工具声明 `softvoice_speak`（模型先调用它，再调用 `pet_say`）；不改宿主文件、不替换宿主方法 |
 | `voices.js` | 音色库与 ZIP 导入、教程链接 |
 | `reports.js` 等 | 界面侧的诊断与报障入口 |
 | `dist/webui-0.4.11.js`、`dist/console-*.js` | 面板产物。**这些是手写源码，不是构建输出**：新界面版本的做法是复制上一版文件再改，并把 `package.json` 的 `webUiClient` 指过去 |
@@ -71,7 +71,7 @@
 脚本与测试：
 
 - 构建与发布：`scripts/build_portable.py`、`scripts/build_update.py`、`scripts/build_speech_only.py`、`scripts/publish_release.py`（`prepare` / `publish` / `inspect`）。
-- 安装与验证：`scripts/install_world.py`、`scripts/install_bubble_bridge.py`、`scripts/verify_deployment.py`、`scripts/verify_install_channels.py`、`scripts/verify_console_controls.cjs`、`scripts/deploy.ps1`、`scripts/deploy-source.ps1`。
+- 安装与验证：`scripts/install_world.py`、`scripts/verify_deployment.py`、`scripts/verify_install_channels.py`、`scripts/verify_console_controls.cjs`、`scripts/deploy.ps1`、`scripts/deploy-source.ps1`。
 - 性能与诊断：`scripts/benchmark_*.py`、`scripts/collect_diagnostics.py`、`scripts/gpu_memory.py`、`scripts/run_gpu_diagnostic.py`、`scripts/report_issue.py`。
 - 测试：`world/test/*.test.js`（Node，含 `contract.test.js`，等价于官方 `pnpm check:extension`）与 `tests/*.py`（`python -m unittest discover -s tests`）。CI 见 `.github/workflows/build.yml`。
 
@@ -80,7 +80,7 @@
 1. **内存保护线只能往上调。** `memory_policy.py` 与 `world/src/runtime.js` 里：核显 3.0 / 3.5 GiB；已实测的 NVIDIA 渐进 KV 布局（`adaptiveKv` 且 `vendorId == 0x10de`）2.75 / 3.25 GiB；其它紧凑布局 3.25 / 3.75 GiB；标准布局 4.0 / 4.5 GiB。旧 DLL、旧布局、未识别设备一律用更保守的值。只有实测峰值确实下降，才动对应设备的门槛。
 2. **市场元数据（`world/describe.json`、`world/CHANGELOG.md`）永远不进代码更新包。** 更新包由**用户机器上已装的引擎**解压校验，白名单写在那个引擎里。`build_update.py` 会剔除这两个文件，并用冻结的历史白名单 `updates.legacy_permitted` 逐个核对，不合规直接拒绝构建。
 3. **白名单有两份，改一处必须改另一处。** `world_package.py` 的 `ROOT_FILES` 与 `updates.py` 的 `permitted` / `legacy_permitted` 是同一份名单的不同用途副本。
-4. **不动桌宠本体。** 不允许改 `cortico-world-desktop-pet` 的业务逻辑，热更新只替换同一原生/模型布局的代码；气泡桥按能力检测，不再按桌宠版本号判定。
+4. **不动桌宠本体。** 不允许改 `cortico-world-desktop-pet` 或 Coopanion 的程序文件、替换宿主内部方法（官方索引会因此拉黑）；起声同步只用模型工具顺序 `softvoice_speak` → `pet_say`，热更新只替换同一原生/模型布局的代码。
 5. **音色、种子、采样参数、模型精度不变。** 精简的是运行组件与缓存，不是权重量化；已确认的 `soft-child-design-2` 与固定转录不能换。降精度会破坏已验收的听感。
 6. **独显只能由用户显式选择。** 默认只自动选核显；没有核显时列出全部显卡并要求确认；非交互（AI 代跑）必须给出可复制的 `-DeviceName "显卡名称"` 命令，不允许自动回退到独显。
 7. **重启前先问。** 扩展或引擎代码要重启 Coopanion 才生效，必须提示并等用户确认；未确认就延期，不擅自重启。
@@ -155,7 +155,7 @@ git push origin main
 
 ## 8. 经验与踩过的坑
 
-**判定要基于能力，不要基于版本号。** 气泡同步曾把桌宠版本写死成 0.1.4；Coopanion 0.2.1 把桌宠升到 0.2.0 后，一个功能完好的集成被判定成「缺少显示适配桥」。现在判据是钩子标记、浏览器端脚本、四个调用点是否齐全。同类问题要按“契约在、就在”的方式写。
+**不要修改宿主来换功能。** 官方扩展市场会拉黑改写 Coopanion 程序文件或替换宿主内部方法的扩展（本项目 0.4.12 及更早版本就因 `install_bubble_bridge.py` 与 `PetServer.prototype.handle` 替换被拉黑）。0.4.13 起改为模型先调用 `softvoice_speak`、再调用 `pet_say`；工具按顺序执行，气泡在语音响起时出现，`softvoice_speak` 在音频设备开始播放时返回（最多等 3 秒）。保持这种官方可接受的方式，不要恢复宿主补丁。
 
 **更新包里的新文件会被旧引擎拒绝。** 0.4.11–0.5.5 的安装拿不到 0.5.6 的更新，报 `Unsafe update member: world/describe.json`。原因是白名单在用户机器上那个引擎里，新版引擎加名字救不了旧安装。所以兼容性检查前移到构建期，并用冻结的历史白名单拦住不合规成员。
 

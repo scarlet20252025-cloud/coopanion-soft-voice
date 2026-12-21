@@ -1,10 +1,9 @@
 import { freemem, totalmem } from 'node:os';
 import { listVoices, voicePath, importVoice, TUTORIAL, BUILTIN } from './voices.js';
 import { CONFIG_GROUP, DEFAULTS, ID, volumePercent, configValues, validateConfigPatch } from './config.js';
-import { petSayFromEntry } from './parser.js';
+import { petSayFromEntry, speechText } from './parser.js';
 import { rememberReply, restoreReplies, replyProgress } from './reply-receipts.js';
-import { BubbleSpeechSync } from './bubble-sync.js';
-import { installBubbleBridge } from './bubble-bridge.js';
+import { SPEAK_TOOL } from './speak-tool.js';
 import { ToolCallTailer } from './tailer.js';
 import { SoftVoiceRuntime } from './runtime.js';
 import { TEST_PHRASES, speechLanguageOf, mainLanguageOf, speechLanguageLabel, speechLanguageInstruction } from './languages.js';
@@ -44,8 +43,7 @@ export class SoftVoiceWorld {
     this.togglePromise = null;
     this.lastActivity = Date.now();
     this.sleepPromise = null;
-    this.bubbleSync = new BubbleSpeechSync(() => this.bubbleSyncStatus().active);
-    this.removeBubbleBridge = null;
+    this.toolSpeaks = [];
     this.nextUpdateCheck=Date.now()+30000;this.updatePolling=null;
     this.translationConfig = null;
     this.translationCache = new Map();
@@ -126,7 +124,56 @@ export class SoftVoiceWorld {
     return { 'softVoice.state': state, 'softVoice.recentReplies': replyProgress(this.recentReplies),
       'softVoice.language': speechLanguageInstruction(this.opts.cfg, { translationReady: !!this.translationConfig }) };
   }
-  tools() { return []; }
+  tools() {
+    return [{ ...SPEAK_TOOL, handler: (args) => this.speakTool(String(args?.text ?? '')) }];
+  }
+
+  rememberToolSpeak(text) {
+    const now = Date.now();
+    this.toolSpeaks = (this.toolSpeaks || []).filter(entry => now - entry.at < 60000);
+    this.toolSpeaks.push({ text, at: now });
+  }
+
+  /** True when the model already queued this pet_say line through softvoice_speak. */
+  claimToolSpeak(text) {
+    const now = Date.now();
+    const list = (this.toolSpeaks || []).filter(entry => now - entry.at < 60000);
+    const index = list.findIndex(entry => entry.text === text);
+    if (index >= 0) list.splice(index, 1);
+    this.toolSpeaks = list;
+    return index >= 0;
+  }
+
+  releaseQueued(item) {
+    if (!item?.started) return;
+    const done = item.started;
+    item.started = null;
+    done();
+  }
+
+  /**
+   * softvoice_speak: queue one line and return as soon as the voice starts (or
+   * after a short bounded wait), so the following pet_say shows the bubble
+   * with the first sound. No host timing interface is involved.
+   */
+  async speakTool(script) {
+    const text = speechText(script);
+    if (!text) return { text: '没有可念的内容：这句只有标记。', failed: true };
+    if (!this.active || !this.speechEnabled) return { text: '轻核语音当前未开启：只显示气泡，不出声。', failed: true };
+    if (this.blocked) return { text: '轻核语音暂不可用：只显示气泡，不出声。', failed: true };
+    if (volumePercent(this.opts.cfg.volume) === 0) return { text: '轻核语音当前静音：只显示气泡，不出声。' };
+    const max = Math.max(1, Number(this.opts.cfg.maxQueue) || 12);
+    if (this.queue.length >= max) this.queue.shift();
+    const ahead = this.queue.length + (this.speaking ? 1 : 0);
+    const item = { text, key: null, run: null, seq: null, receivedAt: Date.now(), tool: true };
+    const started = new Promise(resolve => { item.started = resolve; });
+    this.queue.push(item);
+    this.rememberToolSpeak(text);
+    if (!this.speaking) this.draining = this.drain();
+    const timer = setTimeout(() => this.releaseQueued(item), 3000);
+    try { await started; } finally { clearTimeout(timer); }
+    return { text: ahead > 0 ? `排在第 ${ahead} 句后面。` : '正在说。' };
+  }
 
   webUi() {
     const st = this.runtime?.status?.() ?? { phase: 'idle', detail: '未启动' };
@@ -190,7 +237,7 @@ export class SoftVoiceWorld {
             if(!this.opts.requestDesktopRestart)throw new Error('当前宿主未提供重启入口，请手动重启桌宠。');
             return this.opts.requestDesktopRestart();
           }
-          if (method === 'clearQueue') { for(const item of this.queue)this.bubbleSync.finish(item.key,'cancelled');this.queue.length = 0; return this.status(); }
+          if (method === 'clearQueue') { for(const item of this.queue)this.releaseQueued(item);this.queue.length = 0; return this.status(); }
           if (method === 'test') {
             if (this.switchingDevice || !this.accepting || this.blocked || this.speaking || this.queue.length) throw new Error('请等语音就绪且当前播放结束后再试听');
             this.speaking = true;
@@ -258,8 +305,6 @@ export class SoftVoiceWorld {
     };
     this.tick();
     this.timer = setInterval(this.tick, Math.max(80, Number(this.opts.cfg.pollMs) || 180));
-    try { this.removeBubbleBridge = await installBubbleBridge(this); }
-    catch(err) { host.log.warn(`气泡同步适配桥未启用: ${err.message}`); }
     // Activation never grants download permission, including legacy autoInstall=true.
     if (!this.speechEnabled) this.runtime.stage('disabled', '语音已停用；安装完成不代表启用。');
     else if (this.runtime.hasLocalFiles()) void this.initialize(false).catch(err => {
@@ -299,18 +344,9 @@ export class SoftVoiceWorld {
     await this.sleepPromise;
   }
 
-  bubbleSyncStatus() {
-    const enabled = !!this.opts.cfg.syncBubbles, available = !!this.removeBubbleBridge;
-    const phase = !enabled ? 'disabled' : !this.active || !this.speechEnabled ? 'voice_off' :
-      volumePercent(this.opts.cfg.volume) === 0 ? 'muted' : !available ? 'unavailable' :
-      !this.accepting || this.blocked ? 'waiting_voice' : 'active';
-    return { enabled, available, active: phase === 'active', phase };
-  }
-
   status() {
     return { ...this.runtime.status(), queueLength: this.queue.length, speaking: this.speaking,
       deploymentTask:this.deployer?.status(),diagnostics:this.reports?.status(),updates:this.updates?.status(),switchingDevice:!!(this.switchingDevice||this.deviceChecking),deviceChange:this.deviceChange||null,selectedDeviceName:this.opts.cfg.deviceName||'',updating:!!this.updating,
-      bubbleSync: this.bubbleSyncStatus(),
       volume: volumePercent(this.opts.cfg.volume),
       speechEnabled: this.speechEnabled, toggling: !!this.togglePromise,
       dropped: this.dropped, accepting: this.accepting, skippedBeforeReady: this.skippedBeforeReady };
@@ -333,7 +369,6 @@ export class SoftVoiceWorld {
     Object.assign(this.opts.cfg, patch);
     if ('translateEndpoint' in patch || 'translateModel' in patch || 'translateApiKeySecret' in patch) void this.resolveTranslation().then(() => undefined);
     if ('mainLanguage' in patch || 'speechLanguage' in patch || 'translateEndpoint' in patch || 'translateModel' in patch || 'translateApiKeySecret' in patch) void this.requestPrefixReload();
-    if (patch.syncBubbles === false) this.bubbleSync.cancelAll();
     if ((patch.lowPowerMode === false || (next.idleUnloadSec === 0 && next.lowMemoryMiB === 0)) && this.speechEnabled && (this.sleepPromise || this.runtime?.status().phase === 'sleeping')) {
       void Promise.resolve(this.sleepPromise).then(() => { if (this.active && this.speechEnabled && (!this.opts.cfg.lowPowerMode || (!this.opts.cfg.idleUnloadSec && !this.opts.cfg.lowMemoryMiB))) return this.initialize(false); }).catch(err => this.host?.log.warn(`恢复常驻失败: ${err.message}`));
     }
@@ -440,9 +475,9 @@ export class SoftVoiceWorld {
       this.writeSettings({ ...this.settings, speechEnabled: enabled, config: configValues(this.opts.cfg) });
       this.speechEnabled = enabled;
       if (!enabled) {
-        this.bubbleSync.cancelAll();
         this.accepting = false;
         this.blocked = true;
+        for (const item of this.queue) this.releaseQueued(item);
         this.queue.length = 0;
         await this.sleepPromise;
         await this.runtime.stop();
@@ -487,8 +522,6 @@ export class SoftVoiceWorld {
   }
 
   async stop() {
-    this.bubbleSync.cancelAll();
-    this.removeBubbleBridge?.();this.removeBubbleBridge=null;
     this.active = false;
     this.accepting = false;
     this.blocked = true;
@@ -514,14 +547,15 @@ export class SoftVoiceWorld {
     this.recentReplies = rememberReply(this.recentReplies, entry);
     const item = petSayFromEntry(entry);
     if (!item || item.seq <= (this.lastSeen[item.run] || 0)) return true;
+    this.lastSeen[item.run] = item.seq;
+    if (Object.keys(this.lastSeen).length > 16) delete this.lastSeen[Object.keys(this.lastSeen)[0]];
+    // The model already queued this line through softvoice_speak before pet_say.
+    if (this.claimToolSpeak(item.text)) return true;
     if (!this.speechEnabled || !this.accepting || this.opts.cfg.volume === 0) { ++this.skippedBeforeReady; return true; }
     const max = Math.max(1, Number(this.opts.cfg.maxQueue) || 12);
     if (this.blocked) return true;
-    if (this.queue.length >= max) { const old=this.queue.shift();this.bubbleSync.finish(old.key,'expired'); ++this.dropped; }
-    this.lastSeen[item.run] = item.seq;
-    if (Object.keys(this.lastSeen).length > 16) delete this.lastSeen[Object.keys(this.lastSeen)[0]];
+    if (this.queue.length >= max) { const old=this.queue.shift(); this.releaseQueued(old); ++this.dropped; }
     this.queue.push({ ...item, receivedAt: Date.now() });
-    this.bubbleSync.track(item);
     if (!this.speaking) this.draining = this.drain();
     return true;
   }
@@ -532,29 +566,28 @@ export class SoftVoiceWorld {
     try {
       while (this.queue.length && this.runtime && this.active && this.speechEnabled && !this.blocked) {
         const item = this.queue.shift();
-        if (this.opts.cfg.volume === 0 || Date.now() - item.receivedAt > this.opts.cfg.maxAgeSec * 1000) { this.bubbleSync.finish(item.key,'skipped');++this.dropped; continue; }
+        if (this.opts.cfg.volume === 0 || Date.now() - item.receivedAt > this.opts.cfg.maxAgeSec * 1000) { this.releaseQueued(item); ++this.dropped; continue; }
         try {
           await this.sleepPromise;
-          if (!this.active || !this.speechEnabled || this.blocked || !this.runtime) break;
-          if(this.removeBubbleBridge)await this.bubbleSync.waitUntilShown(item.key);
-          if(!this.active||!this.speechEnabled||this.blocked||!this.runtime){this.bubbleSync.finish(item.key,'cancelled');break;}
-          if(this.opts.cfg.volume===0){this.bubbleSync.finish(item.key,'skipped');continue;}
+          if (!this.active || !this.speechEnabled || this.blocked || !this.runtime) { this.releaseQueued(item); break; }
+          if (this.opts.cfg.volume === 0) { this.releaseQueued(item); continue; }
           this.host?.log.info(`轻核语音 · Qwen3-TTS 超轻量高速语音引擎: ${item.text}`);
           const plan = await this.speechPlan(item.text);
           if (plan.translated) this.host?.log.info(`轻核语音 · Qwen3-TTS 超轻量高速语音引擎 译文（${plan.language}）: ${plan.text}`);
-          await this.runtime.speak(plan.text, { receivedAt: item.receivedAt, language: plan.language });
-          this.bubbleSync.finish(item.key);
+          await this.runtime.speak(plan.text, { receivedAt: item.receivedAt, language: plan.language, onStart: () => this.releaseQueued(item) });
         } catch (err) {
-          this.bubbleSync.finish(item.key,'failed');
+          this.releaseQueued(item);
           if(err.code==='generation_limit' && err.recoverable===true) {
             this.host?.log.warn(`轻核语音 · Qwen3-TTS 超轻量高速语音引擎 单句未完成，继续后续消息: ${err.message}`);
             continue;
           }
-          for(const waiting of this.queue)this.bubbleSync.finish(waiting.key,'cancelled');
+          for(const waiting of this.queue) this.releaseQueued(waiting);
           this.host?.log.warn(`轻核语音 · Qwen3-TTS 超轻量高速语音引擎 朗读失败: ${err.message}`);
           // Never repeat a partially spoken sentence automatically.
           this.blocked = true; this.accepting = false;
           if (/GiB free RAM|keeping text only/.test(err.message)) this.runtime?.stage('waiting_memory', `内存不足，暂用文字；达到 ${this.runtime.memoryPolicy().recoveryGiB} GiB 后可自动恢复。`);
+        } finally {
+          this.releaseQueued(item);
         }
       }
     } finally {

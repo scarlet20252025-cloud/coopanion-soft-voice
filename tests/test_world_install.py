@@ -48,10 +48,10 @@ class WorldInstallTests(unittest.TestCase):
                 root=Path(d);ext=root/'extensions';bot=root/'bot';runtime=root/'runtime'
                 ext.mkdir();bot.mkdir();runtime.mkdir();data=bot/'data/soft-voice';data.mkdir(parents=True)
                 (ext/'package.json').write_text('{"dependencies":{}}');(bot/'config.json').write_text('{"worlds":{}}')
-                (data/'settings.json').write_text(json.dumps({'speechEnabled':enabled,'config':{'syncBubbles':False,'volume':37}}))
+                (data/'settings.json').write_text(json.dumps({'speechEnabled':enabled,'config':{'volume':37,'maxQueue':2}}))
                 with patch.object(installer.subprocess,'run'):installer.install(ext,bot,runtime)
                 saved=json.loads((data/'settings.json').read_text(encoding='utf-8'))
-                self.assertEqual(saved['speechEnabled'],enabled);self.assertEqual(saved['config'],{'syncBubbles':False,'volume':37})
+                self.assertEqual(saved['speechEnabled'],enabled);self.assertEqual(saved['config'],{'volume':37,'maxQueue':2})
 
     def test_fresh_install_contains_model_profile_and_preserves_personal_config(self):
         with tempfile.TemporaryDirectory() as d:

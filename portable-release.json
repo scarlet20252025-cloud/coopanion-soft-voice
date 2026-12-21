@@ -1,9 +1,9 @@
 {
   "file": "coopanion-local-voice-0.5.9-windows-x64.zip",
-  "bytes": 1169790460,
-  "sha256": "aa4050aa4a610fbabf86279ebdab0c92eb8b3940c99f640f61be15d7eab02daa",
+  "bytes": 1169783318,
+  "sha256": "3ad8a1767717fe695c459a70d4934fccfd4efc103ecb2669359415e57183d03a",
   "author": "Asryto",
   "version": "0.5.9",
-  "worldVersion": "0.4.12",
+  "worldVersion": "0.4.13",
   "url": "https://github.com/scarlet20252025-cloud/coopanion-soft-voice/releases/download/v0.5.9/coopanion-local-voice-0.5.9-windows-x64.zip"
 }
