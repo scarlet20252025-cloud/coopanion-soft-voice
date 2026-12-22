@@ -11,12 +11,22 @@ class PCMPlayer:
         self.producer_done=False;self.stream=None;self.underrun_frames=0;self.device_underflows=0
         self.first_audio_at=None;self.samples=0
         self.notified=False
+        self._started=threading.Event()
         self.playback_started=not defer_start
         # Open the device before entering native generation. The producer callback
         # must only enqueue samples, never initialize drivers on the compute thread.
         self.stream=sd.OutputStream(samplerate=self.rate,channels=1,dtype='float32',blocksize=480,latency='low',callback=self._callback,finished_callback=self.finished.set)
         try:self.stream.start()
         except BaseException:self.stream.close();self.stream=None;raise
+        # Callers such as the TTS speak tool wait for the first frames to be handed
+        # to the output device. Notify from a watcher thread so the audio callback
+        # itself never runs extension code.
+        if on_start:threading.Thread(target=self._notify_started,args=(on_start,),daemon=True).start()
+
+    def _notify_started(self, callback):
+        self._started.wait()
+        try:callback()
+        except Exception:pass
 
     def _callback(self,out,frames,timing,status):
         out.fill(0)
@@ -31,7 +41,11 @@ class PCMPlayer:
                 else:self.queue[0]=a[n:]
                 written+=n
             ended=self.producer_done and not self.queue and self.samples>0
-        if written and self.first_audio_at is None:self.first_audio_at=time.perf_counter()
+        if written and self.first_audio_at is None:
+            self.first_audio_at=time.perf_counter()
+            if not self.notified:
+                self.notified=True
+                self._started.set()
         if written<frames and not self.producer_done and self.first_audio_at is not None:self.underrun_frames+=frames-written
         if ended:raise sd.CallbackStop
 
@@ -40,16 +54,9 @@ class PCMPlayer:
         a=np.asarray(a,dtype=np.float32)
         if not np.isfinite(a).all():raise ValueError('音频包含无效采样')
         with self.lock:self.queue.append(np.clip(a*self.volume,-1,1));self.samples+=len(a)
-        if self.playback_started:self._notify()
-
-    def _notify(self):
-        if self.samples and not self.notified:
-            self.notified=True
-            if self.on_start:self.on_start()
 
     def start_playback(self):
         self.playback_started=True
-        self._notify()
 
     def finish(self):
         self.producer_done=True

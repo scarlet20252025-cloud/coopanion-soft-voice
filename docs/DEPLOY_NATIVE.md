@@ -79,6 +79,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-native.ps1
 
 ## 部署验证
 
-World 0.4.13 起，起声同步由模型工具顺序完成：环境提示词要求每次 `pet_say` 前先调用 `softvoice_speak`（text 与 `pet_say` 的 script 相同），`softvoice_speak` 在音频开始播放时返回，紧接着的 `pet_say` 让气泡随语音响起出现。安装器不再改写桌宠包或 Coopanion 程序文件，也不替换桌宠服务的内部处理；详见 [World 说明](../world/README.md)。
+World 0.4.14 / 引擎 0.5.10 起，起声同步由模型工具顺序完成：环境提示词要求在同一次回复里先调用 `softvoice_speak`（text 与 `pet_say` 的 script 相同）、紧接着调用 `pet_say`，两个调用连着发出、不等回执；`softvoice_speak` 在首块音频真正写入输出设备后返回（最多 3 秒），紧接着的 `pet_say` 让气泡随语音响起出现。安装器不再改写桌宠包或 Coopanion 程序文件，也不替换桌宠服务的内部处理；详见 [World 说明](../world/README.md)。
 
 0.3.2 已在独立源码目录和全新 venv 中完成工具链解压、源码检出、DLL 重建、环境检查及实际合成。生成的 10.56 秒 WAV 与用户认可的核显候选 SHA256 完全一致。公开下载 URL 均检查为 HTTP 200，本机大文件采用 SHA256 校验后的下载缓存复用；不依赖旧 DLL 或旧 Python 环境。详情见 [验证记录](../evidence/2026-10-12-native/portable-deployment.json)。这是同一物理机器上的独立安装验证，跨硬件仍需试听和性能检查。

@@ -143,7 +143,7 @@ test('translateText returns null on any failure instead of throwing', async () =
   assert.equal(await translateText('你好', 'English', { endpoint: 'https://x/v1', model: 'm', fetchImpl: async () => ({ ok: true, json: async () => ({ choices: [] }) }) }), null);
 });
 
-test('saving a language asks the local web API to reload the session prefix (best effort)', async () => {
+test('saving a language neither reads deploy config nor calls the console prefix API', async () => {
   const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
@@ -155,11 +155,10 @@ test('saving a language asks the local web API to reload the session prefix (bes
   try {
     const w = new SoftVoiceWorld({ cfg: {}, dataDir: dir, botDir: dir, persist: () => {} });
     w.writeSettings = settings => { w.settings = settings; };
-    w.saveConfig({ volume: 70 });
-    await new Promise(resolve => setTimeout(resolve, 30));
-    assert.equal(calls.length, 0, 'unrelated settings must not reload the prefix');
+    assert.equal('requestPrefixReload' in w, false);
     w.saveConfig({ speechLanguage: 'Japanese' });
     await new Promise(resolve => setTimeout(resolve, 30));
-    assert.deepEqual(calls, [['http://127.0.0.1:12345/api/session/reload-prefix', 'POST']]);
+    assert.deepEqual(calls, []);
+    assert.match(w.envPromptVars()['softVoice.language'], /日本語/);
   } finally { globalThis.fetch = original; rmSync(dir, { recursive: true, force: true }); }
 });

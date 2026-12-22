@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "version": "0.5.9",
-  "worldVersion": "0.4.13",
+  "version": "0.5.10",
+  "worldVersion": "0.4.14",
   "minimumVersion": "0.4.11",
   "platform": "windows-x64",
   "runtimeHashes": {
@@ -10,9 +10,9 @@
     "codec": "72b05f6436093f4698fc7b2e69d726a26008c78d2cf7007413e39e9f4cd6b556"
   },
   "patch": {
-    "file": "coopanion-voice-update-0.5.9.zip",
-    "bytes": 1085714,
-    "sha256": "7aecdb3ebbaf61948fc71dab9ba7b1ad45b48af80dfea0db02968949b60f5761",
-    "url": "https://github.com/scarlet20252025-cloud/coopanion-soft-voice/releases/download/updates-v0.5.9/coopanion-voice-update-0.5.9.zip"
+    "file": "coopanion-voice-update-0.5.10.zip",
+    "bytes": 1109432,
+    "sha256": "e1265b84f1637d5f0ea807f0752445e057e7810081e88729872c10a6f34967b2",
+    "url": "https://github.com/scarlet20252025-cloud/coopanion-soft-voice/releases/download/updates-v0.5.10/coopanion-voice-update-0.5.10.zip"
   }
 }

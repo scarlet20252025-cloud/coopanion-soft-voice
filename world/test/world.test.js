@@ -23,6 +23,22 @@ test('softvoice_speak is declared and returns once playback starts', async () =>
   releaseSpeak();
 });
 
+test('env prompt pairs softvoice_speak with pet_say in one reply without promising a receipt wait', async () => {
+  const { readFileSync } = await import('node:fs');
+  const w=world();
+  const doc=w.webUi().promptDocs.find(d=>d.role==='envPrompt');
+  const prompt=readFileSync(doc.path,'utf8');
+  assert.match(prompt,/先调用 `softvoice_speak`/);
+  assert.match(prompt,/紧接着调用 `pet_say`/);
+  assert.match(prompt,/不要等 `softvoice_speak` 的回执/);
+  assert.doesNotMatch(prompt,/自动合成并播放|若某次没有调用/);
+  const desc=w.tools()[0].description;
+  assert.match(desc,/same reply/);
+  assert.match(desc,/without waiting for this result/);
+  assert.match(desc,/tools run in order/);
+  assert.doesNotMatch(w.envPromptVars()['softVoice.state'],/pet_say 的可朗读文字会自动/);
+});
+
 test('pet_say after a matching softvoice_speak is not spoken twice', async () => {
   const w=world(); w.speaking=false; w.opts.cfg.volume=65;
   const spoken=[];

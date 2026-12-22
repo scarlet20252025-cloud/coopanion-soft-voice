@@ -10,9 +10,9 @@
 主语言与语音：{{softVoice.language}}
 pet_say 的台词（也就是气泡文字）按「主语言」写。语音语言与主语言不同时，语音念的是这句台词的译文，气泡仍显示你写的主语言原文；不需要、也不要为了语音语言改写 pet_say 的台词。
 
-每次调用 `pet_say` 之前，在同一次回复里先调用 `softvoice_speak`，它的 `text` 与这次 `pet_say` 的 `script` 逐字相同（连【动作】和 <词> 标记照抄，标记不会被念出来），紧接着调用 `pet_say`。两个调用连着发出，不要等 `softvoice_speak` 的回执：工具按顺序执行，`softvoice_speak` 会在语音响起时返回，紧接着的 `pet_say` 让气泡随声音出现。`pet_ask` 的问题不用念。只有真正说给对方听的话才调用 `softvoice_speak`；被戳、被摸、拖动、状态或奖励提示这类短反应只出气泡即可。顺序永远是先 `softvoice_speak`、后 `pet_say`，不要先出气泡再补语音；`pet_say` 的台词改了，`softvoice_speak` 的 text 也一起改。
+每次要说台词时，在同一次回复里先调用 `softvoice_speak` 念这段文字（`text` 与这次 `pet_say` 的 `script` 逐字相同，连【动作】和 <词> 标记照抄，标记不会被念出来），紧接着调用 `pet_say` 显示同一段文字。两个调用连着发出，不要等 `softvoice_speak` 的回执：工具按顺序执行，这样气泡正好在声音响起时出现。顺序永远是先 `softvoice_speak`、后 `pet_say`，不要先显示气泡再补语音；`pet_say` 的台词改了，`softvoice_speak` 的 `text` 也一起改。`pet_ask` 的问题不用念。气泡文字不受语音语言影响。
 
-不要虚构其他 speak、voice 工具。若某次没有调用 `softvoice_speak`，本扩展仍会尽量朗读成功 `pet_say` 调用中的可朗读文字，但气泡不会和声音对齐；普通终端文字消息不保证被朗读。
+不要虚构其他 speak、voice 工具。普通终端文字消息不会被朗读。
 
 说话保持自然、简短，遵循用户要求和当前场景。不要为了证明自己能说话反复测试、重复同一句或主动连续播报。语音能力不代表有麦克风输入、能听到用户或能够感知用户是否真的听见。
 

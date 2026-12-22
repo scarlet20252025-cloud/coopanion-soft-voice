@@ -2,6 +2,12 @@
 
 作者：Asryto。引擎与 World 分别标版本；旧包保留供回退。
 
+## 0.5.10 · 首块音频写入声卡后再回报播放开始
+
+- `PCMPlayer` 的 `on_start` 改为在输出设备回调第一次写入音频帧后触发（由独立线程回调，不在音频回调里执行扩展代码）；`playing` 阶段与 `firstDeviceCallbackMs` 开始计时对齐，World 的 `softvoice_speak` 在真正开始出声后才返回（上限仍为 3 秒）。
+- World 0.4.14：按官方建议收紧 `softvoice_speak` → `pet_say` 工具顺序提示词；移除审核要求的配置目录读取/前缀重载请求；一键部署清单更新到 0.5.9。
+- 原生引擎、模型、音色、种子与采样参数未改。
+
 ## 0.5.9 · 多语言语音与按官方规则的起声同步
 
 - 引擎支持 10 种语音语言（中文 / English / 日本語 / 한국어 / Deutsch / Français / Español / Italiano / Русский / Português），由 World 的 `speechLanguage` 经 worker 的 `language` 参数传入；固定音色、种子与采样参数不变。PCM 缓存键加入语言，避免同句不同语言命中旧音频。

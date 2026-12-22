@@ -6,14 +6,11 @@
 
 | 项目 | 状态 |
 | --- | --- |
-| 引擎 / World | 0.5.8 / 0.4.11，Release `v0.5.8` 与 `updates-v0.5.8` 均已发布 |
-| npm 市场 | `cortico-world-soft-voice@0.4.11` 已发布，`dist-tags.latest` = 0.4.11 |
-| main 分支 | 已包含 PR #20（气泡同步修复，CI 通过）；本页随该次提交一并入库 |
-| 本机扩展 | 市场副本与 `local-soft-voice` 均已升到 0.4.11，**等待重启 Coopanion 生效** |
-| 本机引擎 | 已装 0.5.7（已安装包 `__version__` 与运行时 `portable-manifest.json` 一致）；用运行时自带 Python 跑 `coopanion_soft_voice.updates check` 显示 0.5.8 可安装、市场 0.4.11 与本地一致、`requiresMarketUpdate` 为 false |
-| 本轮实机核对 | 用本机真实桌宠页面（`cortico-world-desktop-pet` 0.2.0）跑气泡桥判定：标记、浏览器端脚本、四个调用点齐全，`bridgeProblem()` 返回 `null` |
-
-发布核对证据：Release 资产大小与 `portable-release.json` 记录的 1169757822 字节一致；匿名下载更新包 `coopanion-voice-update-0.5.8.zip`，字节数与 SHA256 与 `update-release.json` 完全一致；`releases/latest` 指向 `v0.5.8`。
+| 引擎 / World | 0.5.10 / 0.4.14，按官方 #538/#925/#1449 与 issue #25 完成起声同步修正、审核意见与更新链路修复 |
+| npm 市场 | `cortico-world-soft-voice@0.4.14`（2026-12-23 发布；发布后以 `npm view` 为准） |
+| main 分支 | 包含 0.5.10 / 0.4.14 的全部代码、文档与 `update-release.json` / `portable-release.json` |
+| 更新链路 | 实测从 0.5.9 / World 0.4.13 的运行时副本热更新到 0.5.10 / 0.4.14（212 个文件校验安装、备份、版本核对通过）；一键部署清单固定 0.5.9（1169783318 字节，SHA256 `3ad8a176…`），GitHub 与魔搭 Range 均验证 |
+| 真实验证 | Coopanion 0.2.30 + 本包：mock 模型同回合返回 `softvoice_speak` → `pet_say`；软语音工具 1668 ms 返回，`firstDeviceCallbackMs 1662`，45 ms 后 `pet_say` 完成；详见 [VERIFY_20261223_SYNC](VERIFY_20261223_SYNC.md) |
 
 ## 2. 项目是什么
 
@@ -66,7 +63,7 @@
 | `speak-tool.js` | 起声同步工具声明 `softvoice_speak`（模型先调用它，再调用 `pet_say`）；不改宿主文件、不替换宿主方法 |
 | `voices.js` | 音色库与 ZIP 导入、教程链接 |
 | `reports.js` 等 | 界面侧的诊断与报障入口 |
-| `dist/webui-0.4.11.js`、`dist/console-*.js` | 面板产物。**这些是手写源码，不是构建输出**：新界面版本的做法是复制上一版文件再改，并把 `package.json` 的 `webUiClient` 指过去 |
+| `dist/webui-0.4.14.js`、`dist/console-*.js` | 面板产物。**这些是手写源码，不是构建输出**：新界面版本的做法是复制上一版文件再改，并把 `package.json` 的 `webUiClient` 指过去 |
 
 脚本与测试：
 
@@ -155,7 +152,7 @@ git push origin main
 
 ## 8. 经验与踩过的坑
 
-**不要修改宿主来换功能。** 官方扩展市场会拉黑改写 Coopanion 程序文件或替换宿主内部方法的扩展（本项目 0.4.12 及更早版本就因 `install_bubble_bridge.py` 与 `PetServer.prototype.handle` 替换被拉黑）。0.4.13 起改为模型先调用 `softvoice_speak`、再调用 `pet_say`；工具按顺序执行，气泡在语音响起时出现，`softvoice_speak` 在音频设备开始播放时返回（最多等 3 秒）。保持这种官方可接受的方式，不要恢复宿主补丁。
+**不要修改宿主来换功能。** 官方扩展市场会拉黑改写 Coopanion 程序文件或替换宿主内部方法的扩展（本项目 0.4.12 及更早版本就因 `install_bubble_bridge.py` 与 `PetServer.prototype.handle` 替换被拉黑）。0.4.14 / 0.5.10 起按官方 #538 收紧：模型在同一次回复里先调用 `softvoice_speak`、紧接着调用 `pet_say`（连着发出，不等回执）；`softvoice_speak` 在首块音频真正写入输出设备后才返回（最多等 3 秒，由 `PCMPlayer` 的 `_callback` 首次写入后触发）。保持这种官方可接受的方式，不要恢复宿主补丁；官方 #925 明确不实现「气泡停到语音念完」。
 
 **更新包里的新文件会被旧引擎拒绝。** 0.4.11–0.5.5 的安装拿不到 0.5.6 的更新，报 `Unsafe update member: world/describe.json`。原因是白名单在用户机器上那个引擎里，新版引擎加名字救不了旧安装。所以兼容性检查前移到构建期，并用冻结的历史白名单拦住不合规成员。
 

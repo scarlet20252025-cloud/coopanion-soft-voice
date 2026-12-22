@@ -88,26 +88,6 @@ export class SoftVoiceWorld {
     return { text, language: main, translated: false };
   }
 
-  /**
-   * The env prompt is a snapshot inside the session system prefix; Coopanion
-   * rebuilds it only on handoff, world changes or an explicit reload. After a
-   * language setting changes, ask the local WebUI API (same machine, loopback)
-   * so the model's instructions follow on the very next reply instead of one
-   * turn late. Best effort: when the web API is absent the prompt catches up
-   * at the next prefix rebuild.
-   */
-  async requestPrefixReload() {
-    if (!this.opts.botDir) return;
-    try {
-      const raw = JSON.parse(readFileSync(join(this.opts.botDir, 'config.json'), 'utf8'));
-      const port = raw?.web?.port;
-      if (!port) return;
-      await fetch(`http://127.0.0.1:${port}/api/session/reload-prefix`, { method: 'POST', signal: AbortSignal.timeout(5000) });
-    } catch (err) {
-      this.host?.log?.warn?.(`请求重载系统前缀失败（下次前缀重建时生效）: ${err}`);
-    }
-  }
-
   envPromptVars() {
     // Catch the final receipt before a handoff rebuilds the system prefix.
     // Polling keeps the existing audio cursor: it never replays skipped history.
@@ -119,8 +99,8 @@ export class SoftVoiceWorld {
     else if (phase === 'waiting_memory') state = '可用内存不足，暂时只显示文字，等待恢复。';
     else if (this.blocked || phase === 'error') state = '语音暂时发生故障，目前不能保证发声。';
     else if (phase === 'waiting_user') state = '语音运行环境尚未配置完整，目前只显示文字。';
-    else if (phase === 'sleeping') state = '语音省内存待机中，下一次 pet_say 会自动加载模型并朗读，首句需要额外等待。';
-    else if (this.accepting) state = '语音已启用且已就绪，你已经可以开口说话；pet_say 的可朗读文字会自动合成并播放。';
+    else if (phase === 'sleeping') state = '语音省内存待机中，下一次 softvoice_speak 会自动加载模型并朗读，首句需要额外等待。';
+    else if (this.accepting) state = '语音已启用且已就绪，你已经可以开口说话；说你自己的台词时在 pet_say 前先调用 softvoice_speak。';
     return { 'softVoice.state': state, 'softVoice.recentReplies': replyProgress(this.recentReplies),
       'softVoice.language': speechLanguageInstruction(this.opts.cfg, { translationReady: !!this.translationConfig }) };
   }
@@ -368,7 +348,6 @@ export class SoftVoiceWorld {
     this.writeSettings({ ...this.settings, speechEnabled: this.speechEnabled, config: configValues(next) });
     Object.assign(this.opts.cfg, patch);
     if ('translateEndpoint' in patch || 'translateModel' in patch || 'translateApiKeySecret' in patch) void this.resolveTranslation().then(() => undefined);
-    if ('mainLanguage' in patch || 'speechLanguage' in patch || 'translateEndpoint' in patch || 'translateModel' in patch || 'translateApiKeySecret' in patch) void this.requestPrefixReload();
     if ((patch.lowPowerMode === false || (next.idleUnloadSec === 0 && next.lowMemoryMiB === 0)) && this.speechEnabled && (this.sleepPromise || this.runtime?.status().phase === 'sleeping')) {
       void Promise.resolve(this.sleepPromise).then(() => { if (this.active && this.speechEnabled && (!this.opts.cfg.lowPowerMode || (!this.opts.cfg.idleUnloadSec && !this.opts.cfg.lowMemoryMiB))) return this.initialize(false); }).catch(err => this.host?.log.warn(`恢复常驻失败: ${err.message}`));
     }
@@ -554,6 +533,7 @@ export class SoftVoiceWorld {
     if (!this.speechEnabled || !this.accepting || this.opts.cfg.volume === 0) { ++this.skippedBeforeReady; return true; }
     const max = Math.max(1, Number(this.opts.cfg.maxQueue) || 12);
     if (this.blocked) return true;
+    this.host?.log?.warn?.('pet_say 没有配对的 softvoice_speak；回退自动朗读，气泡与语音起点可能不同步');
     if (this.queue.length >= max) { const old=this.queue.shift(); this.releaseQueued(old); ++this.dropped; }
     this.queue.push({ ...item, receivedAt: Date.now() });
     if (!this.speaking) this.draining = this.drain();
