@@ -7,7 +7,7 @@
 | 项目 | 状态 |
 | --- | --- |
 | 引擎 / World | 0.5.10 / 0.4.14，按官方 #538/#925/#1449 与 issue #25 完成起声同步修正、审核意见与更新链路修复 |
-| npm 市场 | `cortico-world-soft-voice@0.4.14`（2026-12-23 发布；发布后以 `npm view` 为准） |
+| npm 市场 | `cortico-world-soft-voice@0.4.14` 已发布并核对（tarball 与本地 npm pack 逐字节一致，`latest` = 0.4.14）；官方 catalog 已收录 0.4.14 |
 | main 分支 | 包含 0.5.10 / 0.4.14 的全部代码、文档与 `update-release.json` / `portable-release.json` |
 | 更新链路 | 实测从 0.5.9 / World 0.4.13 的运行时副本热更新到 0.5.10 / 0.4.14（212 个文件校验安装、备份、版本核对通过）；一键部署清单固定 0.5.9（1169783318 字节，SHA256 `3ad8a176…`），GitHub 与魔搭 Range 均验证 |
 | 真实验证 | Coopanion 0.2.30 + 本包：mock 模型同回合返回 `softvoice_speak` → `pet_say`；软语音工具 1668 ms 返回，`firstDeviceCallbackMs 1662`，45 ms 后 `pet_say` 完成；详见 [VERIFY_20261223_SYNC](VERIFY_20261223_SYNC.md) |

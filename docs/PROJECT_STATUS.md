@@ -8,8 +8,8 @@
 
 | 组件 | 状态 |
 |---|---|
-| 语音引擎 | 0.5.10，含首块音频写入声卡后的 `playing` 时序修正；完整安装包与代码更新清单已构建（2026-12-23 发布） |
-| World / npm | cortico-world-soft-voice 0.4.14，world 契约 6；按官方 #538 收紧 `softvoice_speak` → `pet_say` 同回复成对调用与首块声卡写入后返回；按 #1449 审核意见移除 `requestPrefixReload` 并把一键部署清单更新到 0.5.9。官方 #1449 已解除拉黑，catalog 已在 0.4.13 恢复显示。真实验证记录见 [VERIFY_20261223_SYNC](VERIFY_20261223_SYNC.md) |
+| 语音引擎 | 0.5.10，含首块音频写入声卡后的 `playing` 时序修正；完整安装包与代码更新清单已发布（2026-12-23） |
+| World / npm | cortico-world-soft-voice 0.4.14，world 契约 6；按官方 #538 收紧 `softvoice_speak` → `pet_say` 同回复成对调用与首块声卡写入后返回；按 #1449 审核意见移除 `requestPrefixReload` 并把一键部署清单更新到 0.5.9。官方 #1449 已解除拉黑；npm tarball 已核对，官方 catalog 已收录 0.4.14（同步 issue #1471）。真实验证记录见 [VERIFY_20261223_SYNC](VERIFY_20261223_SYNC.md) |
 | 默认模型 | 固定音色 Qwen3-TTS 0.6B Base Q8 精简版，FP32 渐进 KV；不是几十 MB 模型 |
 | 国内资源 | 魔搭 Asryto/QingHe-Qwen3-TTS 镜像按版本保存完整包，必须与 GitHub 同版本逐字节一致；**新增版本用新文件名上传，不覆盖旧文件**，否则仍在使用旧清单的用户会校验失败 |
 | 独立诊断 | Intel 核显双击工具 1.0.0，独立预发行资源；不是生产引擎升级 |
